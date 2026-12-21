@@ -27,7 +27,7 @@ void main(List<String> args) async {
     size: Size(760, 600),
     minimumSize: Size(380, 300),
     center: true,
-    backgroundColor: Colors.transparent,
+    backgroundColor: Color(0xFF141218),
     skipTaskbar: false,
     titleBarStyle: TitleBarStyle.normal,
     title: 'SVGA预览器',
