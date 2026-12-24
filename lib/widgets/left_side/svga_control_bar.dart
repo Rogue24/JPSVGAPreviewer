@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
@@ -9,6 +8,49 @@ class SVGAControlBar extends StatelessWidget {
   final SVGAAnimationController controller;
 
   const SVGAControlBar({super.key, required this.viewModel, required this.controller});
+
+  static const _infoLineSpacing = 2.0;
+  static const _infoButtonSpacing = 8.0;
+  static const _fallbackFramesPerSecond = 20;
+  static const _infoTextStyle = TextStyle(
+    fontSize: 11,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  static final _infoValueTextStyle = _infoTextStyle.copyWith(
+    fontWeight: FontWeight.w600,
+  );
+
+  String get _currentTimeText {
+    final fps = controller.videoItem?.params.fps ?? 0;
+    // 与播放器保持一致：未指定帧率时使用 20 FPS。
+    final effectiveFps = fps > 0 ? fps : _fallbackFramesPerSecond;
+    // 使用播放进度而非帧序号，保证起点为零、终点为完整时长。
+    final seconds = controller.value * controller.frames / effectiveFps;
+    return '${seconds.toStringAsFixed(2)}s';
+  }
+
+  Widget _buildInfoLine(
+    BuildContext context, {
+    required String label,
+    required String value,
+    required Color valueColor,
+  }) {
+    return Text.rich(
+      TextSpan(
+        text: '$label: ',
+        style: _infoTextStyle.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        children: [
+          TextSpan(
+            text: value,
+            style: _infoValueTextStyle.copyWith(color: valueColor),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,16 +78,36 @@ class SVGAControlBar extends StatelessWidget {
               padding: const EdgeInsets.only(left: 8, right: 8),
               child: Row(
                 children: [
-                  AnimatedBuilder(
-                    animation: controller,
-                    builder: (context, child) {
-                      return Text(
-                        '当前帧: ${controller.currentFrame + 1} / ${controller.frames}', 
-                        style: const TextStyle(fontSize: 12)
-                      );
-                    }
+                  Expanded(
+                    child: AnimatedBuilder(
+                      animation: controller,
+                      builder: (context, child) {
+                        final frame = controller.frames > 0
+                            ? controller.currentFrame + 1
+                            : 0;
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildInfoLine(
+                              context,
+                              label: '当前帧',
+                              value: '$frame / ${controller.frames}',
+                              valueColor: Colors.lightBlueAccent.shade100,
+                            ),
+                            const SizedBox(height: _infoLineSpacing),
+                            _buildInfoLine(
+                              context,
+                              label: '当前时间',
+                              value: _currentTimeText,
+                              valueColor: Colors.deepPurpleAccent.shade100,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: _infoButtonSpacing),
                   _PlayButton(controller: controller,),
                   const SizedBox(width: 4),
                 ],
@@ -62,17 +124,16 @@ class SVGAControlBar extends StatelessWidget {
                   return Slider(
                     activeColor: Colors.deepPurpleAccent.shade200,
                     min: 0,
-                    max: controller.frames.toDouble(),
-                    value: controller.currentFrame.toDouble(),
-                    // label: '${controller.currentFrame}',
-                    onChanged: (v) {
-                      if (controller.isAnimating == true) {
-                        controller.stop();
-                      }
-                      // 📌 当划到1.0时会看不到最后一帧的画面，松手才看到，而第三方demo却没事，不知道为啥，只好弄成无限接近1，暂时先这么处理吧😫
-                      controller.value = min(v / controller.frames, 0.999999999); 
-                      // print('v: $v, currentFrame: ${controller.currentFrame}, frames: ${controller.frames}, lowerBound: ${controller.lowerBound}, upperBound: ${controller.upperBound}, value: ${controller.value}');
-                    },
+                    max: 1,
+                    value: controller.value,
+                    onChanged: controller.frames > 0
+                        ? (value) {
+                            if (controller.isAnimating) {
+                              controller.stop();
+                            }
+                            controller.value = value;
+                          }
+                        : null,
                   );
                 }
               ),

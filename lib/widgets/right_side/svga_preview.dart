@@ -75,6 +75,8 @@ class _SVGAPreviewState extends State<SVGAPreview> {
           child: SVGAImage(
             widget.controller, 
             fit: BoxFit.contain,
+            // 进度到达 100% 时保留末帧，避免完成状态触发自动清屏。
+            clearsAfterStop: false,
             filterQuality: FilterQuality.high, 
             // allowDrawingOverflow: viewModel.allowDrawingOverflow,
             preferredSize: widget.preferredSize,
