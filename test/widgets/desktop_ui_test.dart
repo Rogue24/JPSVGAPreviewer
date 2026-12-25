@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -215,6 +216,101 @@ void main() {
     expect(find.byType(BackdropFilter), findsNothing);
   });
 
+  for (final size in [const Size(760, 600), const Size(380, 300)]) {
+    testWidgets('选色后空格恢复播放暂停且不重开菜单 $size', (tester) async {
+      final model = await _fixtureModel(tester, withMovie: true);
+      _window(tester, size);
+      await _pumpLoadedPreview(tester, model);
+      final controller =
+          tester.widget<SVGAPreview>(find.byType(SVGAPreview)).controller;
+      final movie = controller.videoItem;
+      controller.value = 0.5;
+      await tester.pump();
+      if (size.width < AppMetrics.compactBreakpoint) {
+        await tester.tap(find.text('素材与控制'));
+        await tester.pumpAndSettle();
+      }
+      final selector = find.byKey(const ValueKey('background-color-selector'));
+      await tester.ensureVisible(selector);
+      await tester.pumpAndSettle();
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('background-option-2')));
+      await tester.pumpAndSettle();
+      expect(model.previewBackgroundColor, Colors.white);
+      expect(controller.videoItem, same(movie));
+      expect(controller.value, 0.5);
+      expect(find.byType(MenuItemButton), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(find.byType(MenuItemButton), findsNothing);
+      expect(controller.isAnimating, isTrue);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(controller.isAnimating, isFalse);
+      expect(find.byType(MenuItemButton), findsNothing);
+      expect(controller.videoItem, same(movie));
+      if (size.width < AppMetrics.compactBreakpoint) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('关闭面板'), findsNothing);
+      } else {
+        final border = model.showBorder;
+        Focus.of(tester.element(find.text('显示边框'))).requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        expect(model.showBorder, !border);
+        expect(controller.isAnimating, isFalse);
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  }
+
+  testWidgets('切换背景后素材卡片区域仍响应滚轮和触控板', (tester) async {
+    final model = await _fixtureModel(tester, withMovie: true);
+    _window(tester, const Size(760, 600));
+    await _pumpLoadedPreview(tester, model);
+    final scrollable = find.descendant(
+        of: find.byType(FramesList), matching: find.byType(Scrollable));
+    final position = tester.state<ScrollableState>(scrollable).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    for (final index in [1, 2, 3, 4, 0]) {
+      await tester.tap(find.byKey(const ValueKey('background-color-selector')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('background-option-$index')));
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuItemButton), findsNothing);
+      position.jumpTo(0);
+      await tester.pumpAndSettle();
+      final metadata = find.byKey(const ValueKey('frame-metadata-0'));
+      final card =
+          find.ancestor(of: metadata, matching: find.byType(TextButton)).first;
+      final target = tester.getCenter(card);
+      await tester.sendEventToBinding(PointerScrollEvent(
+        kind: PointerDeviceKind.mouse,
+        position: target,
+        scrollDelta: const Offset(0, 60),
+      ));
+      await tester.pumpAndSettle();
+      expect(position.pixels, greaterThan(0));
+      position.jumpTo(0);
+      await tester.pumpAndSettle();
+      final trackpad =
+          await tester.createGesture(kind: PointerDeviceKind.trackpad);
+      await trackpad.panZoomStart(target);
+      await trackpad.panZoomUpdate(target, pan: const Offset(0, -80));
+      await trackpad.up();
+      await tester.pumpAndSettle();
+      expect(position.pixels, greaterThan(0));
+      expect(find.byType(MenuItemButton), findsNothing);
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('播放中暂停、缩放至紧凑窗口、打开面板不重载播放器', (tester) async {
     final model = await _fixtureModel(tester, withMovie: true);
     _window(tester, const Size(760, 800));
@@ -317,4 +413,29 @@ Future<void> _pump(WidgetTester tester, SVGAViewModel model,
       home: const MyHomePage(),
     ),
   ));
+}
+
+Future<void> _pumpLoadedPreview(
+    WidgetTester tester, SVGAViewModel model) async {
+  await tester.runAsync(() async {
+    await _pump(tester, model);
+    final controller =
+        tester.widget<SVGAPreview>(find.byType(SVGAPreview)).controller;
+    if (controller.videoItem == null) {
+      final loaded = Completer<void>();
+      void listener() {
+        if (controller.videoItem != null && !loaded.isCompleted) {
+          loaded.complete();
+        }
+      }
+
+      controller.addListener(listener);
+      try {
+        await loaded.future.timeout(const Duration(seconds: 10));
+      } finally {
+        controller.removeListener(listener);
+      }
+    }
+    controller.stop();
+  });
 }

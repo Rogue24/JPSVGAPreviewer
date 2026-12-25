@@ -5,8 +5,10 @@ import 'package:svga_previewer/view_models/svga_view_model.dart';
 import 'package:svga_previewer/widgets/common/desktop_controls.dart';
 
 class BackgroundColorBar extends StatefulWidget {
-  const BackgroundColorBar({super.key, required this.viewModel});
+  const BackgroundColorBar(
+      {super.key, required this.viewModel, this.onBackgroundSelected});
   final SVGAViewModel viewModel;
+  final VoidCallback? onBackgroundSelected;
 
   @override
   State<BackgroundColorBar> createState() => _BackgroundColorBarState();
@@ -70,8 +72,11 @@ class _BackgroundColorBarState extends State<BackgroundColorBar> {
                 key: ValueKey('background-option-$index'),
                 autofocus: selected,
                 semanticsLabel: '${_labels[index]}背景',
-                onPressed: () =>
-                    widget.viewModel.setPreviewBackgroundColor(_colors[index]),
+                onPressed: () {
+                  widget.viewModel.setPreviewBackgroundColor(_colors[index]);
+                  // MenuItemButton 在菜单关闭、内部焦点恢复后才执行此回调。
+                  widget.onBackgroundSelected?.call();
+                },
                 style: desktopButtonStyle().copyWith(
                   minimumSize: const WidgetStatePropertyAll(
                       Size(0, AppMetrics.controlHeight)),

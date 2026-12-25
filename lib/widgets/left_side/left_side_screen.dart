@@ -13,8 +13,10 @@ import 'package:svga_previewer/widgets/left_side/toggle_border_bar.dart';
 import 'package:svgaplayer_flutter/player.dart';
 
 class LeftSideScreen extends StatelessWidget {
-  const LeftSideScreen({super.key, required this.controller});
+  const LeftSideScreen(
+      {super.key, required this.controller, this.onBackgroundSelected});
   final SVGAAnimationController controller;
+  final VoidCallback? onBackgroundSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +50,8 @@ class LeftSideScreen extends StatelessWidget {
             ],
             ToggleBorderBar(viewModel: model),
             const ControlDivider(),
-            BackgroundColorBar(viewModel: model),
+            BackgroundColorBar(
+                viewModel: model, onBackgroundSelected: onBackgroundSelected),
             const ControlDivider(),
             DisplayModeBar(viewModel: model, controller: controller),
           ]),

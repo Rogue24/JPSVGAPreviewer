@@ -13,7 +13,8 @@ macOS 深色 UI 改造已落地，整体为部分验收。当前主要待办是�
 - [上一轮：标题行打开入口、参数区帧数与第二行选中勾](../Wiki/analyses/macos-ui-modernization.md#13-文件入口总帧数与选中勾的位置修订)
 - [上一轮：满尺寸色块、前景选中描边与标题按钮玻璃底](../Wiki/analyses/macos-ui-modernization.md#14-满尺寸色块前景描边及打开按钮玻璃背景)
 - [上一轮：背景颜色改为折叠式下拉选择器](../Wiki/analyses/macos-ui-modernization.md#15-背景颜色改为折叠式下拉选择器)
-- [最近修订：背景选择器保持固定灰色边框](../Wiki/analyses/macos-ui-modernization.md#16-背景选择器保持固定灰色边框)
+- [上一轮：背景选择器保持固定灰色边框](../Wiki/analyses/macos-ui-modernization.md#16-背景选择器保持固定灰色边框)
+- [最近修订：选色后空格冲突修复与滚动回归；滚动故障仍待具体输入方式复现](../Wiki/analyses/macos-ui-modernization.md#17-选色后空格冲突修复与滚动输入回归)
 - [真实截图](../Resources/ui-review-2026-12-25/)
 
 详细信息只维护在上述报告中，此处保留当前摘要和入口。

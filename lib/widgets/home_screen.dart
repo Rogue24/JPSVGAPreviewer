@@ -74,7 +74,7 @@ class _HomeScreenState extends State<HomeScreen>
           : AppMetrics.sidebarWidth;
       final inset = compact ? AppSpace.sm : AppSpace.md;
       final sidebarVisible = !compact || _panelOpen;
-      return Stack(fit: StackFit.expand, children: [
+      final content = Stack(fit: StackFit.expand, children: [
         const Positioned.fill(
             child: DecoratedBox(
           decoration: BoxDecoration(
@@ -91,22 +91,11 @@ class _HomeScreenState extends State<HomeScreen>
           left: compact ? inset : sidebarWidth + inset * 2,
           child: ExcludeFocus(
             excluding: compact && _panelOpen,
-            child: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.space):
-                    _togglePlayback,
-              },
-              child: Listener(
-                onPointerDown: (_) => _previewFocus.requestFocus(),
-                child: Focus(
-                  focusNode: _previewFocus,
-                  autofocus: true,
-                  child: FocusTraversalGroup(
-                      child: RightSideScreen(
-                          controller: _controller,
-                          onOpenFile: widget.onOpenFile)),
-                ),
-              ),
+            child: Listener(
+              onPointerDown: (_) => _previewFocus.requestFocus(),
+              child: FocusTraversalGroup(
+                  child: RightSideScreen(
+                      controller: _controller, onOpenFile: widget.onOpenFile)),
             ),
           ),
         ),
@@ -167,7 +156,12 @@ class _HomeScreenState extends State<HomeScreen>
                           ),
                         ),
                       ),
-                    Expanded(child: LeftSideScreen(controller: _controller)),
+                    Expanded(
+                      child: LeftSideScreen(
+                        controller: _controller,
+                        onBackgroundSelected: _previewFocus.requestFocus,
+                      ),
+                    ),
                   ])),
                 ),
               ),
@@ -199,6 +193,28 @@ class _HomeScreenState extends State<HomeScreen>
               : const SizedBox.shrink(),
         ),
       ]);
+      return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.space): _togglePlayback,
+          if (compact && _panelOpen)
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                _setPanelOpen(false),
+        },
+        child: Focus(
+          focusNode: _previewFocus,
+          autofocus: true,
+          // 控件聚焦时沿用标准按钮激活；页面自身聚焦时空格才控制播放。
+          child: Shortcuts(
+            shortcuts: const {
+              SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+            },
+            child: FocusTraversalGroup(
+              policy: WidgetOrderTraversalPolicy(),
+              child: content,
+            ),
+          ),
+        ),
+      );
     });
   }
 }

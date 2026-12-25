@@ -13,7 +13,7 @@ class PreviewFixture {
   static Future<PreviewFixture> create() async {
     final directory = await Directory.systemTemp.createTemp('svga-ui-test-');
     final png = base64Decode(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
     );
     final images = <File>[];
     for (var index = 0; index < 8; index++) {

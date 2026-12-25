@@ -91,7 +91,7 @@ main.dart
 
 - 环境：Flutter 3.24.4 / Dart 3.5.4。
 - 改造前：`flutter analyze --no-pub` 有 40 条 info；测试 17 通过、1 失败（遗留计数器模板）。
-- 当前回归套件：`flutter test --no-pub --reporter expanded` **54 项全部通过**。此前各轮为 38、42、47、48、51、52 项，历史结果见后续修订记录。
+- 当前回归套件：`flutter test --no-pub --reporter expanded` **57 项全部通过**。此前各轮为 38、42、47、48、51、52、54 项，历史结果见后续修订记录。
 - 改造后：`flutter analyze --no-pub` **37 条既有 info，0 error、0 warning**。命令仍因 info 返回非零，不能写成静态分析零问题通过；残留诊断均位于本次未修改的单实例、视图模型与播放器文件。
 - `git diff --check` 通过。
 - `flutter run -d macos --no-pub` 已构建并启动正式入口；没有把这一步当作完整功能验证。
@@ -408,3 +408,46 @@ UI 修改：
 - 静态分析仍为 **37 条既有 info，0 error、0 warning**，命令因 info 返回非零；`git diff --check` 通过。
 - 本轮**未重新构建、未运行实机截图复验**。现场为用户从 IDE 启动的正式 `lib/main.dart` 调试实例，未停止或重启该实例；当前窗口是否已自动重载尚未确认。若仍显示旧样式，需在原 IDE 中热重载后确认。第 15 节截图保留为历史证据，不作为本轮修复后截图。
 - 原生文件打开端到端、VoiceOver 和性能检查本轮未运行，既有待办不变。
+
+
+## 17. 选色后空格冲突修复与滚动输入回归
+
+日期：2026-12-25。用户报告选色后素材列表无法滚动、空格不再播放/暂停。本轮区分已复现的问题与尚未复现的情况，不把二者直接归为同一原因。
+
+### 已确认的原因与修复
+
+- **空格冲突已实机复现**：选色成功后，菜单的 `onClose` 将焦点送回颜色按钮；此时空格触发标准按钮激活，重新打开颜色菜单，而不是播放。修复前新增的正常/紧凑窗口回归均因菜单意外重开失败。
+- 新增 UI 层 `onBackgroundSelected` 回调，由 `BackgroundColorBar → LeftSideScreen → HomeScreen` 转交。沿用 MenuItemButton 的标准关闭流程，在其关闭菜单、内部恢复焦点后，将选色成功事件交回页面播放快捷键上下文；取消菜单仍保留原来的按钮焦点。
+- 将既有播放 FocusNode 放在页面公共层，避免紧凑面板打开时被右侧 ExcludeFocus 一并禁用。页面本身聚焦时空格控制播放；所有控件子树仍使用标准 ActivateIntent，保留开关、打开文件及菜单按钮的空格行为。保留原来的 Tab 首个打开文件入口和紧凑面板 Escape 关闭行为。
+- 不改控制器所有权、解析、播放器核心、模型、列表布局、滚动物理参数、原生工程、依赖或 SDK；选色不自动关闭紧凑素材面板。
+
+### 滚动问题的确认边界
+
+- 修复前在用户当前真实窗口进行选色后滚动，素材列表可以向上移动；即使空格误开菜单时，工具发送的素材区域滚动也能生效。因此**本轮没有稳定复现用户报告的“列表无法滚动”，不能断言其具体原因已修复**。
+- 新增逐一切换五种背景后，在卡片区域发送鼠标滚轮和触控板 PanZoom 输入的回归，均通过。没有为了通过测试而更改 ScrollPhysics、滚动控制器或禁用菜单。
+- 仍待确认用户遇到故障时使用的是鼠标滚轮、触控板还是拖动滚动条；若仍发生，需要按其输入方式继续复现。
+
+### 文件与验证
+
+源码修改：
+- `lib/widgets/home_screen.dart`
+- `lib/widgets/left_side/left_side_screen.dart`
+- `lib/widgets/left_side/background_color_bar.dart`
+
+测试修改：
+- `test/widgets/desktop_ui_test.dart`：新增两个窗口尺寸的选色后空格回归及滚轮/触控板回归；同时确认控制器、videoItem、暂停进度、其他按钮空格激活和紧凑面板 Escape 不回归。
+- `test/support/preview_fixture.dart`：检查发现旧 1×1 PNG 的 IDAT 校验值无效，修正测试资料的校验字节，避免滚动复用图片时出现无效测试输入导致的 Codec 错误；未改用户素材或生产解码路径。
+
+全套 **57 项测试通过**；静态分析为 **37 条既有 info，0 error、0 warning**，命令因 info 返回非零；`git diff --check` 通过。
+
+### 真实运行复验
+
+- 通过当前 VS Code 的 Save and Hot Reload 应用改动，看到“Reloaded 5 of 1283 libraries”；未停止/重启用户的调试进程，未重新选择文件。
+- 使用用户当时已打开的 `chat_seat_speaking_svid_9.svga`，270 帧、90 FPS、14 张图片；不是从这些信息推断文件打开授权已全部通过。
+- 实测灰色切至白色后，空格暂停、再次空格继续，菜单不重开；在卡片上滚动后可见素材编号和位置变化。恢复灰色后再次验证空格暂停，最终恢复 104/270 帧、1.15s 及原列表底部位置。
+- 实机触控板手势、滚动条拖动、紧凑窗口、Release 全量构建、VoiceOver 本轮未运行；对应触控板与紧凑窗口仅由 Widget 测试覆盖。VS Code 控制台在操作前已保留 animation library 的 setState-during-build 历史记录，本轮未将其宣称为已修复。
+
+截图：
+- [修复前：选色后空格误开菜单](../../Resources/ui-review-2026-12-25/color-space-regression-before.png)
+- [修复后：空格暂停，菜单保持关闭](../../Resources/ui-review-2026-12-25/color-space-paused-after.png)
+- [修复后：选色后素材区滚动](../../Resources/ui-review-2026-12-25/color-scroll-after.png)
