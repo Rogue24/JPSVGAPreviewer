@@ -1,5 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
+import 'package:svga_previewer/ui/playback_actions.dart';
+import 'package:svga_previewer/ui/preview_components.dart';
+import 'package:svga_previewer/ui/preview_theme.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
 import 'package:svga_previewer/widgets/left_side/left_side_screen.dart';
 import 'package:svga_previewer/widgets/right_side/right_side_screen.dart';
@@ -12,8 +15,10 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
-  late SVGAAnimationController _controller;
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
+  late final SVGAAnimationController _controller;
+  SVGAViewModel? _document;
 
   @override
   void initState() {
@@ -22,64 +27,68 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final document = context.read<SVGAViewModel>();
+    if (_document != document) {
+      _document?.removeListener(_documentChanged);
+      _document = document;
+      document.addListener(_documentChanged);
+    }
+  }
+
+  void _documentChanged() {
+    if (_document!.isLoading || _document!.svgaFile == null) _controller.stop();
+  }
+
+  void _togglePlayback() {
+    setState(() => togglePreviewPlayback(_controller));
+  }
+
+  @override
   void dispose() {
-    // ✅ 正确地在父组件中释放controller
+    _document?.removeListener(_documentChanged);
     _controller.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Row(
-          children: [
-            // 左侧帧列表
-            Container(
-              width: 200,
-              decoration: BoxDecoration(
-                border: Border(
-                  right: BorderSide(
-                    color: Colors.grey.shade800,
-                    width: 1,
-                  ),
-                ),
-              ),
-              child: LeftSideScreen(controller: _controller),
-            ),
-            // 右侧预览区域
-            Expanded(
-              child: Container(
-                color: Colors.transparent,
-                child: RightSideScreen(controller: _controller),
-              ),
-            ),
-          ],
-        ),
-        // 拖拽提示遮罩
-        _buildMaskToast(),
-      ],
-    );
-  }
-
-  Widget _buildMaskToast() {
-    return Consumer<SVGAViewModel>(
-      builder: (context, viewModel, child) {
-        if (!viewModel.isDragging) return const SizedBox();
-        return Container(
-          color: Colors.black.withOpacity(0.7),
-          child: const Center(
-            child: Text(
-              '释放以打开 SVGA 文件',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+  Widget build(BuildContext context) => Stack(children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            width: PreviewTheme.sidebarWidth,
+            child: FocusTraversalGroup(
+                child: LeftSideScreen(
+                    controller: _controller,
+                    onTogglePlayback: _togglePlayback)),
           ),
-        );
-      },
-    );
-  }
+          const SizedBox(
+              width: 1, child: ColoredBox(color: PreviewTheme.chromeEdge)),
+          Expanded(
+              child: FocusTraversalGroup(
+                  child: RightSideScreen(
+                      controller: _controller,
+                      onTogglePlayback: _togglePlayback))),
+        ]),
+        Selector<SVGAViewModel, bool>(
+          selector: (_, document) => document.isDragging,
+          builder: (context, dragging, child) => dragging
+              ? Positioned.fill(
+                  child: ColoredBox(
+                  color: PreviewTheme.window.withOpacity(0.92),
+                  child: const Center(
+                      child: Padding(
+                    padding: EdgeInsets.all(32),
+                    child: PreviewSurface(
+                        glass: true,
+                        child: PreviewEmptyState(
+                          icon: CupertinoIcons.folder,
+                          title: '释放以打开 SVGA 文件',
+                          message: '仅处理 SVGA 文件，不会修改原始素材',
+                        )),
+                  )),
+                ))
+              : const SizedBox.shrink(),
+        ),
+      ]);
 }

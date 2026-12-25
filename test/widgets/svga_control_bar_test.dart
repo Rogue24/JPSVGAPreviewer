@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:svga_previewer/ui/desktop_controls.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
+import 'package:svga_previewer/ui/preview_theme.dart';
 import 'package:svga_previewer/widgets/left_side/svga_control_bar.dart';
 import 'package:svgaplayer_flutter/svgaplayer_flutter.dart';
 
@@ -13,7 +15,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('帧数与时间字体一致，仅数字颜色不同', (tester) async {
+  testWidgets('帧数与时间使用统一字阶和中性等宽数字', (tester) async {
     await _pumpControlBar(tester);
 
     final frameText = tester.widget<Text>(find.text('当前帧: 1 / 60'));
@@ -24,13 +26,13 @@ void main() {
     final timeValue = timeSpan.children!.single as TextSpan;
 
     expect(frameSpan.style, timeSpan.style);
-    expect(frameSpan.style!.fontSize, 11);
-    expect(frameValue.style!.fontSize, 11);
-    expect(timeValue.style!.fontSize, 11);
+    expect(frameSpan.style!.fontSize, PreviewTheme.controlTextStyle.fontSize);
+    expect(frameValue.style!.fontSize, PreviewTheme.controlTextStyle.fontSize);
+    expect(timeValue.style!.fontSize, PreviewTheme.controlTextStyle.fontSize);
     expect(frameValue.style!.fontWeight, FontWeight.w600);
     expect(frameValue.style!.fontFeatures, timeValue.style!.fontFeatures);
-    expect(frameValue.style!.color, Colors.lightBlueAccent.shade100);
-    expect(timeValue.style!.color, Colors.deepPurpleAccent.shade100);
+    expect(frameValue.style!.color, PreviewTheme.frameValue);
+    expect(timeValue.style!.color, PreviewTheme.timeValue);
     expect(
       frameValue.style!.copyWith(color: timeValue.style!.color),
       timeValue.style,
@@ -73,7 +75,7 @@ void main() {
   testWidgets('播放时更新时间，暂停后保持不变', (tester) async {
     final controller = await _pumpControlBar(tester);
 
-    await tester.tap(find.byType(IconButton));
+    await tester.tap(find.byType(DesktopButton));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
@@ -81,7 +83,7 @@ void main() {
     expect(find.text('当前帧: 21 / 60'), findsOneWidget);
     expect(find.text('当前时间: 1.00s'), findsOneWidget);
 
-    await tester.tap(find.byType(IconButton));
+    await tester.tap(find.byType(DesktopButton));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -92,7 +94,7 @@ void main() {
   testWidgets('循环播放后时间随进度归零', (tester) async {
     final controller = await _pumpControlBar(tester);
 
-    await tester.tap(find.byType(IconButton));
+    await tester.tap(find.byType(DesktopButton));
     await tester.pump();
     await tester.pump(const Duration(seconds: 3));
 
@@ -104,7 +106,7 @@ void main() {
   testWidgets('点击滑块可暂停播放，并同步显示定位时间', (tester) async {
     final controller = await _pumpControlBar(tester);
 
-    await tester.tap(find.byType(IconButton));
+    await tester.tap(find.byType(DesktopButton));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tapAt(tester.getCenter(find.byType(Slider)));
@@ -147,7 +149,7 @@ void main() {
 
     await tester.drag(find.byType(Slider), const Offset(400, 0));
     await tester.pump();
-    await tester.tap(find.byType(IconButton));
+    await tester.tap(find.byType(DesktopButton));
     await tester.pump();
 
     expect(controller.isAnimating, isTrue);

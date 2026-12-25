@@ -62,6 +62,8 @@ class SVGAViewModel extends ChangeNotifier {
   bool _showBorder = true;  // 是否显示边框
   DisplayMode _mode = DisplayMode.showAll;
   bool _allowDrawingOverflow = true; // 是否允许绘制溢出
+  bool _isLoading = false;
+  String? _errorMessage;
 
   List<File> get frames => _frames;
   List<FrameInfo> get frameInfos => _frameInfos;
@@ -92,6 +94,8 @@ class SVGAViewModel extends ChangeNotifier {
   bool get showBorder => _showBorder;
   DisplayMode get mode => _mode;
   bool get allowDrawingOverflow => _allowDrawingOverflow;
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
 
   // 从缓存加载排版模式
   Future<void> loadModeFromCache() async {
@@ -107,6 +111,8 @@ class SVGAViewModel extends ChangeNotifier {
   // 清理所有状态
   Future<void> clearState() async {
     print('开始清理状态...');
+    _isLoading = false;
+    _errorMessage = null;
     _frames.clear();
     _frameInfos.clear();
     _currentFrameIndex = 0;
@@ -152,6 +158,8 @@ class SVGAViewModel extends ChangeNotifier {
     
     try {
       await clearState();
+      _isLoading = true;
+      notifyListeners();
       
       imageCache.clear();
       imageCache.clearLiveImages();
@@ -265,6 +273,7 @@ class SVGAViewModel extends ChangeNotifier {
       print('帧数组已更新，长度: ${_frames.length}');
       
       Future.microtask(() {
+        _isLoading = false;
         notifyListeners();
         print('UI更新完成');
       });
@@ -272,6 +281,8 @@ class SVGAViewModel extends ChangeNotifier {
       print('处理SVGA文件时出错: $e');
       print(e.toString());
       await clearState();
+      _errorMessage = '无法加载 SVGA，请检查文件是否有效或重新选择文件。';
+      notifyListeners();
     }
   }
 

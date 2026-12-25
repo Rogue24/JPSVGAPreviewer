@@ -1,114 +1,36 @@
-import 'package:flutter/material.dart';
+import 'package:svga_previewer/ui/preview_theme.dart';
+import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
-import 'package:svga_previewer/widgets/right_side/animation_preview.dart';
-import 'package:svga_previewer/widgets/right_side/frame_preview.dart';
-import 'package:svga_previewer/widgets/right_side/svga_info_bar.dart';
 import 'package:svgaplayer_flutter/player.dart';
+import 'animation_preview.dart';
+import 'frame_preview.dart';
+import 'svga_info_bar.dart';
 
 class RightSideScreen extends StatelessWidget {
+  const RightSideScreen(
+      {super.key, required this.controller, this.onTogglePlayback});
   final SVGAAnimationController controller;
-  
-  const RightSideScreen({super.key, required this.controller});
+  final VoidCallback? onTogglePlayback;
 
   @override
-  Widget build(BuildContext context) {
-    return Consumer<SVGAViewModel>(
-      builder: (context, viewModel, child) {
-        return Column(
-          children: _buildWidgets(viewModel.mode),
-        );
-      },
-    );
-  }
-
-  List<Widget> _buildWidgets(DisplayMode mode) {
-    List<Widget> list = [const SVGAInfoBar()]; // 文件信息栏
-    if (mode == DisplayMode.showTop) {
-      list.add(Expanded(child: AnimationPreview(controller: controller),)); // 动画播放区域
-    } else if (mode == DisplayMode.showBottom) {
-      list.add(Container(height: 1, color: Colors.grey.shade800,)); // 分隔线
-      list.add(const Expanded(child: FramePreview(),)); // 图片预览区域
-    } else {
-      list.add(Expanded(child: AnimationPreview(controller: controller),)); // 动画播放区域
-      list.add(Container(height: 1, color: Colors.grey.shade800,)); // 分隔线
-      list.add(const Expanded(child: FramePreview(),)); // 图片预览区域
-    }
-    return list;
-  }
-
-  // Column+Stack方式:
-  // return Column(
-  //   children: [
-  //     // 文件信息栏
-  //     const SVGAInfoBar(),
-  //     Expanded(
-  //       child: LayoutBuilder(
-  //         builder: (context, constraints) {
-  //           final fullHeight = constraints.maxHeight;
-  //           return Consumer<SVGAViewModel>(
-  //             builder: (context, viewModel, child) {
-  //               final mode = viewModel.mode;
-  //               return Stack(
-  //                 children: _buildPreviews(mode, fullHeight,),
-  //               );
-  //             }
-  //           );
-  //         },
-  //       )
-  //     ),
-  //   ],
-  // );
-
-  // Column+Stack方式:
-  // List<Widget> _buildPreviews(DisplayMode mode, double fullHeight) {
-  //   final halfHeight = (fullHeight - 1) / 2;
-  //   if (mode == DisplayMode.showTop) {
-  //     return  [
-  //       _buildBottom(halfHeight),
-  //       _buildTop(fullHeight),
-  //     ];
-  //   } else if (mode == DisplayMode.showBottom) {
-  //     return  [
-  //       _buildTop(halfHeight),
-  //       _buildBottom(fullHeight),
-  //     ];
-  //   } else {
-  //     return [
-  //       _buildTop(halfHeight),
-  //       _buildLine(halfHeight),
-  //       _buildBottom(halfHeight),
-  //     ];
-  //   }
-  // }
-  // 
-  // Widget _buildTop(double height) {
-  //   return Positioned(
-  //     top: 0,
-  //     left: 0,
-  //     right: 0,
-  //     height: height,
-  //     child: AnimationPreview(controller: _controller),
-  //   );
-  // }
-  // 
-  // Widget _buildLine(double top) {
-  //   return Positioned(
-  //     top: top,
-  //     left: 0,
-  //     right: 0,
-  //     height: 1,
-  //     child: Container(height: 1, color: Colors.grey.shade800,),
-  //   );
-  // }
-  // 
-  // Widget _buildBottom(double height) {
-  //   return Positioned(
-  //     bottom: 0,
-  //     left: 0,
-  //     right: 0,
-  //     height: height,
-  //     child: const FramePreview(),
-  //   );
-  // }
+  Widget build(BuildContext context) => Selector<SVGAViewModel, DisplayMode>(
+        selector: (_, document) => document.mode,
+        builder: (context, mode, child) => Column(children: [
+          const SVGAInfoBar(),
+          if (mode != DisplayMode.showBottom)
+            Expanded(
+              key: const ValueKey('animation-pane'),
+              flex: mode == DisplayMode.showAll ? 65 : 1,
+              child: AnimationPreview(
+                  controller: controller, onTogglePlayback: onTogglePlayback),
+            ),
+          if (mode == DisplayMode.showAll)
+            const SizedBox(
+                height: 1, child: ColoredBox(color: PreviewTheme.separator)),
+          if (mode != DisplayMode.showTop)
+            const Expanded(
+                key: ValueKey('image-pane'), flex: 35, child: FramePreview()),
+        ]),
+      );
 }
