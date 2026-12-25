@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
+import 'package:svga_previewer/theme/app_theme.dart';
 import 'package:svga_previewer/widgets/left_side/svga_control_bar.dart';
 import 'package:svgaplayer_flutter/svgaplayer_flutter.dart';
 
@@ -29,8 +30,8 @@ void main() {
     expect(timeValue.style!.fontSize, 11);
     expect(frameValue.style!.fontWeight, FontWeight.w600);
     expect(frameValue.style!.fontFeatures, timeValue.style!.fontFeatures);
-    expect(frameValue.style!.color, Colors.lightBlueAccent.shade100);
-    expect(timeValue.style!.color, Colors.deepPurpleAccent.shade100);
+    expect(frameValue.style!.color, AppColors.frameValue);
+    expect(timeValue.style!.color, AppColors.accentText);
     expect(
       frameValue.style!.copyWith(color: timeValue.style!.color),
       timeValue.style,
@@ -258,10 +259,7 @@ Future<SVGAAnimationController> _pumpControlBar(
 
   await tester.pumpWidget(
     MaterialApp(
-      theme: ThemeData(
-        primarySwatch: Colors.purple,
-        brightness: Brightness.dark,
-      ),
+      theme: buildAppTheme(),
       home: Scaffold(
         body: MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(textScale)),

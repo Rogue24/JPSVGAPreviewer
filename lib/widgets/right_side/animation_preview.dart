@@ -1,82 +1,76 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
+import 'package:svga_previewer/theme/app_theme.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
+import 'package:svga_previewer/widgets/common/app_surface.dart';
 import 'package:svga_previewer/widgets/right_side/svga_preview.dart';
 import 'package:svgaplayer_flutter/player.dart';
 
 class AnimationPreview extends StatelessWidget {
-  final SVGAAnimationController controller;
-  
   const AnimationPreview({super.key, required this.controller});
+  final SVGAAnimationController controller;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.all(16),
-      alignment: Alignment.center,
-      child: Consumer<SVGAViewModel>(
-        builder: (context, viewModel, child) {
-          if (viewModel.svgaFile == null) {
-            return _buildPlaceholder(viewModel);
-          }
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              double width = constraints.maxWidth;
-              double height = constraints.maxHeight;
-              Size preferredSize;
-              if (viewModel.frameWidth > viewModel.frameHeight) {
-                double ratio = viewModel.frameHeight / viewModel.frameWidth;
-                height = width * ratio;
-                preferredSize = Size((width - 2), (width - 2) * ratio); // Border宽度是属于内边距，所以减2
-              } else {
-                double ratio = viewModel.frameWidth / viewModel.frameHeight;
-                width = height * ratio;
-                preferredSize = Size((height - 2) * ratio, (height - 2)); // Border宽度是属于内边距，所以减2
-              }
-              return SizedBox(
-                width: width,
-                height: height,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SVGAPreview(controller: controller, file: viewModel.svgaFile!, preferredSize: preferredSize,),
-                    _buildBorder(viewModel),
-                  ],
-                ),
-              );
-            },
-          );
-        },
-      ),
-    );
+    return Consumer<SVGAViewModel>(builder: (context, model, _) {
+      if (model.svgaFile == null) {
+        return const EmptyPreview(
+          icon: CupertinoIcons.play_rectangle,
+          title: '动画预览',
+          detail: '打开文件后，在这里查看动画',
+        );
+      }
+      if (model.frameWidth <= 0 || model.frameHeight <= 0) {
+        return const EmptyPreview(
+            icon: CupertinoIcons.ellipsis, title: '正在准备预览…');
+      }
+      return LayoutBuilder(builder: (context, constraints) {
+        final available = Size(
+          math.max(1, constraints.maxWidth - AppMetrics.previewInset * 2),
+          math.max(1, constraints.maxHeight - AppMetrics.previewInset * 2),
+        );
+        // 同时受宽和高约束，防止横向/纵向素材在窄窗口越界；不改变素材比例。
+        final fitted = applyBoxFit(
+          BoxFit.contain,
+          Size(model.frameWidth.toDouble(), model.frameHeight.toDouble()),
+          available,
+        ).destination;
+        final preferred =
+            Size(math.max(1, fitted.width - 2), math.max(1, fitted.height - 2));
+        return Stack(children: [
+          const Positioned(
+            top: AppSpace.sm,
+            left: AppSpace.md,
+            child: IgnorePointer(child: Text('动画预览', style: AppType.caption)),
+          ),
+          Center(
+              child: SizedBox(
+            width: fitted.width,
+            height: fitted.height,
+            child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  SVGAPreview(
+                      controller: controller,
+                      file: model.svgaFile!,
+                      preferredSize: preferred),
+                  IgnorePointer(
+                      child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: model.showBorder
+                          ? Border.all(color: AppColors.border)
+                          : null,
+                      borderRadius:
+                          BorderRadius.circular(AppMetrics.previewRadius),
+                    ),
+                    child: SizedBox(width: fitted.width, height: fitted.height),
+                  )),
+                ]),
+          )),
+        ]);
+      });
+    });
   }
-  
-  Widget _buildPlaceholder(SVGAViewModel viewModel) {
-    return Container(
-      decoration: BoxDecoration(
-        color: viewModel.previewBackgroundColor,
-        border: Border.all(
-          color: Colors.grey.shade800,
-          width: 1,
-        ),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: const Padding(
-        padding: EdgeInsets.all(16),
-        child: Text('无预览'),
-      ),
-    );
-  }
-
-  Widget _buildBorder(SVGAViewModel viewModel) {
-    return Container(
-      decoration: BoxDecoration(
-        border: viewModel.showBorder ? Border.all(
-          color: Colors.grey.shade800,
-          width: 1,
-        ) : null,
-        borderRadius: BorderRadius.circular(6),
-      ),
-    );
-  }
-} 
+}

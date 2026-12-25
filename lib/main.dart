@@ -8,11 +8,12 @@ import 'package:svga_previewer/widgets/home_screen.dart';
 import 'package:window_manager/window_manager.dart';
 import 'single_instance.dart';
 import 'package:flutter/services.dart';
-import 'view_models/svga_view_model.dart';  // 添加这行导入
+import 'view_models/svga_view_model.dart';
+import 'theme/app_theme.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // 检查是否已有实例运行
   bool canRun = await SingleInstance.check();
   if (!canRun) {
@@ -80,10 +81,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false, // 是否显示右上角的debug图标
       title: 'SVGA预览器',
-      theme: ThemeData(
-        primarySwatch: Colors.purple,
-        brightness: Brightness.dark, // 使用深色主题
-      ),
+      theme: buildAppTheme(),
       home: const MyHomePage(),
     );
   }
@@ -92,46 +90,40 @@ class MyApp extends StatelessWidget {
 class MyHomePage extends StatelessWidget {
   const MyHomePage({super.key});
 
+  Future<void> _openFile(BuildContext context) async {
+    final viewModel = context.read<SVGAViewModel>();
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['svga'],
+    );
+    final filePath = result?.files.single.path;
+    if (filePath != null) {
+      await viewModel.processSVGAFile(filePath);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: DropTarget(
-        onDragDone: (details) async {
-          final file = details.files.first;
-          if (path.extension(file.path).toLowerCase() == '.svga') {
-            // 先清空当前数据
-            await Provider.of<SVGAViewModel>(context, listen: false).clearState();
-            
-            // 处理新文件
-            await Provider.of<SVGAViewModel>(context, listen: false)
-                .processSVGAFile(file.path);
-          }
-        },
-        onDragEntered: (details) {
-          Provider.of<SVGAViewModel>(context, listen: false).setDragging(true);
-        },
-        onDragExited: (details) {
-          Provider.of<SVGAViewModel>(context, listen: false).setDragging(false);
-        },
-        child: const HomeScreen(),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final result = await FilePicker.platform.pickFiles(
-            type: FileType.custom,
-            allowedExtensions: ['svga'],
-          );
-          if (result != null) {
-            // 先清空当前数据
-            await Provider.of<SVGAViewModel>(context, listen: false).clearState();
-            
-            // 处理新文件
-            await Provider.of<SVGAViewModel>(context, listen: false)
-                .processSVGAFile(result.files.single.path!);
-          }
-        },
-        tooltip: '打开SVGA文件',
-        child: const Icon(Icons.folder_open),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyO, meta: true): () =>
+            _openFile(context),
+      },
+      child: Scaffold(
+        body: DropTarget(
+          onDragDone: (details) async {
+            final viewModel = context.read<SVGAViewModel>();
+            viewModel.setDragging(false);
+            if (details.files.isEmpty) return;
+            final file = details.files.first;
+            if (path.extension(file.path).toLowerCase() == '.svga') {
+              await viewModel.processSVGAFile(file.path);
+            }
+          },
+          onDragEntered: (_) => context.read<SVGAViewModel>().setDragging(true),
+          onDragExited: (_) => context.read<SVGAViewModel>().setDragging(false),
+          child: HomeScreen(onOpenFile: () => _openFile(context)),
+        ),
       ),
     );
   }

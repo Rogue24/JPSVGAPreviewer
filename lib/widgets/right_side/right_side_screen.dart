@@ -1,114 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:svga_previewer/theme/app_theme.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
+import 'package:svga_previewer/widgets/common/app_surface.dart';
 import 'package:svga_previewer/widgets/right_side/animation_preview.dart';
 import 'package:svga_previewer/widgets/right_side/frame_preview.dart';
 import 'package:svga_previewer/widgets/right_side/svga_info_bar.dart';
 import 'package:svgaplayer_flutter/player.dart';
 
 class RightSideScreen extends StatelessWidget {
+  const RightSideScreen({super.key, required this.controller, this.onOpenFile});
   final SVGAAnimationController controller;
-  
-  const RightSideScreen({super.key, required this.controller});
+  final VoidCallback? onOpenFile;
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<SVGAViewModel>(
-      builder: (context, viewModel, child) {
-        return Column(
-          children: _buildWidgets(viewModel.mode),
-        );
-      },
+    return Selector<SVGAViewModel, DisplayMode>(
+      selector: (_, model) => model.mode,
+      builder: (context, mode, _) =>
+          LayoutBuilder(builder: (context, constraints) {
+        return Column(children: [
+          ConstrainedBox(
+            constraints:
+                BoxConstraints(maxHeight: constraints.maxHeight * 0.38),
+            child: SingleChildScrollView(
+                child: SVGAInfoBar(onOpenFile: onOpenFile)),
+          ),
+          const SizedBox(height: AppSpace.md),
+          if (mode != DisplayMode.showBottom)
+            Expanded(
+              child: PanelSurface(
+                  color: AppColors.canvas,
+                  child: AnimationPreview(controller: controller)),
+            ),
+          if (mode == DisplayMode.showAll) const SizedBox(height: AppSpace.md),
+          if (mode != DisplayMode.showTop)
+            const Expanded(
+              child:
+                  PanelSurface(color: AppColors.canvas, child: FramePreview()),
+            ),
+        ]);
+      }),
     );
   }
-
-  List<Widget> _buildWidgets(DisplayMode mode) {
-    List<Widget> list = [const SVGAInfoBar()]; // 文件信息栏
-    if (mode == DisplayMode.showTop) {
-      list.add(Expanded(child: AnimationPreview(controller: controller),)); // 动画播放区域
-    } else if (mode == DisplayMode.showBottom) {
-      list.add(Container(height: 1, color: Colors.grey.shade800,)); // 分隔线
-      list.add(const Expanded(child: FramePreview(),)); // 图片预览区域
-    } else {
-      list.add(Expanded(child: AnimationPreview(controller: controller),)); // 动画播放区域
-      list.add(Container(height: 1, color: Colors.grey.shade800,)); // 分隔线
-      list.add(const Expanded(child: FramePreview(),)); // 图片预览区域
-    }
-    return list;
-  }
-
-  // Column+Stack方式:
-  // return Column(
-  //   children: [
-  //     // 文件信息栏
-  //     const SVGAInfoBar(),
-  //     Expanded(
-  //       child: LayoutBuilder(
-  //         builder: (context, constraints) {
-  //           final fullHeight = constraints.maxHeight;
-  //           return Consumer<SVGAViewModel>(
-  //             builder: (context, viewModel, child) {
-  //               final mode = viewModel.mode;
-  //               return Stack(
-  //                 children: _buildPreviews(mode, fullHeight,),
-  //               );
-  //             }
-  //           );
-  //         },
-  //       )
-  //     ),
-  //   ],
-  // );
-
-  // Column+Stack方式:
-  // List<Widget> _buildPreviews(DisplayMode mode, double fullHeight) {
-  //   final halfHeight = (fullHeight - 1) / 2;
-  //   if (mode == DisplayMode.showTop) {
-  //     return  [
-  //       _buildBottom(halfHeight),
-  //       _buildTop(fullHeight),
-  //     ];
-  //   } else if (mode == DisplayMode.showBottom) {
-  //     return  [
-  //       _buildTop(halfHeight),
-  //       _buildBottom(fullHeight),
-  //     ];
-  //   } else {
-  //     return [
-  //       _buildTop(halfHeight),
-  //       _buildLine(halfHeight),
-  //       _buildBottom(halfHeight),
-  //     ];
-  //   }
-  // }
-  // 
-  // Widget _buildTop(double height) {
-  //   return Positioned(
-  //     top: 0,
-  //     left: 0,
-  //     right: 0,
-  //     height: height,
-  //     child: AnimationPreview(controller: _controller),
-  //   );
-  // }
-  // 
-  // Widget _buildLine(double top) {
-  //   return Positioned(
-  //     top: top,
-  //     left: 0,
-  //     right: 0,
-  //     height: 1,
-  //     child: Container(height: 1, color: Colors.grey.shade800,),
-  //   );
-  // }
-  // 
-  // Widget _buildBottom(double height) {
-  //   return Positioned(
-  //     bottom: 0,
-  //     left: 0,
-  //     right: 0,
-  //     height: height,
-  //     child: const FramePreview(),
-  //   );
-  // }
 }
