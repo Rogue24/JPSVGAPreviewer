@@ -1,0 +1,3 @@
+interface:
+  display_name: "macOS Liquid Glass Designer"
+  short_description: "为 Flutter macOS 应用设计玻璃质感界面，兼顾桌面交互、窗口适配、性能与无障碍"
