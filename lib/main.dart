@@ -87,23 +87,71 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class MyHomePage extends StatelessWidget {
+class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key});
+
+  @override
+  State<MyHomePage> createState() => _MyHomePageState();
+}
+
+class _MyHomePageState extends State<MyHomePage> {
+  SVGAViewModel? _viewModel;
+  bool _errorScheduled = false;
+
+  void _bindViewModel(SVGAViewModel model) {
+    if (identical(model, _viewModel)) return;
+    _viewModel?.removeListener(_onModelChanged);
+    _viewModel = model;
+    model.addListener(_onModelChanged);
+    _onModelChanged(); // 启动参数导入可能在首屏建立前就已经失败。
+  }
+
+  void _onModelChanged() {
+    if (_errorScheduled || _viewModel?.importErrorMessage == null) return;
+    _errorScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _errorScheduled = false;
+      if (!mounted) return;
+      final message = _viewModel?.takeImportError();
+      if (message == null) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(
+          backgroundColor: AppColors.elevated,
+          content: Text(message, style: AppType.body),
+        ));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  void dispose() {
+    _viewModel?.removeListener(_onModelChanged);
+    super.dispose();
+  }
 
   Future<void> _openFile(BuildContext context) async {
     final viewModel = context.read<SVGAViewModel>();
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['svga'],
-    );
-    final filePath = result?.files.single.path;
-    if (filePath != null) {
-      await viewModel.processSVGAFile(filePath);
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['svga'],
+      );
+      final filePath = result?.files.single.path;
+      if (filePath != null) {
+        await viewModel.processSVGAFile(filePath);
+      }
+    } catch (error) {
+      debugPrint('打开文件选择器失败：$error');
+      viewModel.reportImportError('无法打开文件选择器，请重试。');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // 只跟随模型实例更换，不为每次业务通知重建整个页面。
+    _bindViewModel(
+        context.select<SVGAViewModel, SVGAViewModel>((model) => model));
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyO, meta: true): () =>

@@ -25,13 +25,16 @@ void main() {
     fixture = await PreviewFixture.create();
     cacheDirectory =
         await Directory(path.join(fixture.directory.path, 'cache')).create();
+    final framesRoot =
+        await Directory(path.join(cacheDirectory.path, 'svga_frames')).create();
     final siblingDirectory =
-        await Directory(path.join(cacheDirectory.path, 'svga_frames_backup'))
+        await Directory(path.join(framesRoot.path, 'svga_frames_backup'))
             .create();
     protectedFiles = [];
     for (final directory in [
       fixture.directory,
       cacheDirectory,
+      framesRoot,
       siblingDirectory,
     ]) {
       protectedFiles.add(await File(path.join(directory.path, 'outside.png'))
@@ -75,7 +78,7 @@ void main() {
     expect(model.frameInfos, hasLength(names.length));
     expect(model.totalFrames, 1);
     for (final info in model.frameInfos) {
-      expect(path.dirname(info.file.path), framesPath);
+      expect(path.isWithin(framesPath, info.file.path), isTrue);
       expect(info.width, 1);
       expect(info.height, 1);
       expect(info.fileSizeBytes, greaterThan(0));
@@ -115,8 +118,9 @@ void main() {
       await expectProtectedFilesUnchanged();
       expect(model.frames, hasLength(1));
       expect(model.frameInfos, hasLength(1));
-      expect(model.frames.single.path, path.join(framesPath, 'outside.png'));
-      final extracted = await Directory(framesPath).list().toList();
+      expect(path.isWithin(framesPath, model.frames.single.path), isTrue);
+      expect(path.basename(model.frames.single.path), 'outside.png');
+      final extracted = await model.frames.single.parent.list().toList();
       expect(
           extracted.map((file) => path.basename(file.path)), ['outside.png']);
     });
@@ -129,11 +133,15 @@ void main() {
     expect(model.totalFrames, 1);
     expect(model.frames, isEmpty);
     expect(model.frameInfos, isEmpty);
-    final extracted =
+    final directories =
         await Directory(path.join(cacheDirectory.path, 'svga_frames'))
             .list()
+            .where((entry) =>
+                entry is Directory &&
+                path.basename(entry.path).startsWith('import_'))
             .toList();
-    expect(extracted, isEmpty);
+    expect(directories, hasLength(1));
+    expect(await Directory(directories.single.path).list().toList(), isEmpty);
     await expectProtectedFilesUnchanged();
   });
 }

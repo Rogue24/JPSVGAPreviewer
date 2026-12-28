@@ -44,6 +44,11 @@ class FrameInfo {
 class SVGAViewModel extends ChangeNotifier {
   static const _mode_key = 'user_mode';
 
+  Directory? _framesDirectory;
+  String? _importErrorMessage;
+  int _importRequest = 0;
+  bool _disposed = false;
+
   List<File> _frames = [];
   List<FrameInfo> _frameInfos = []; // 帧信息列表
   int _currentFrameIndex = 0;
@@ -62,6 +67,20 @@ class SVGAViewModel extends ChangeNotifier {
   bool _showBorder = true;  // 是否显示边框
   DisplayMode _mode = DisplayMode.showAll;
   bool _allowDrawingOverflow = true; // 是否允许绘制溢出
+
+  String? get importErrorMessage => _importErrorMessage;
+
+  String? takeImportError() {
+    final message = _importErrorMessage;
+    _importErrorMessage = null;
+    return message;
+  }
+
+  void reportImportError(String message) {
+    if (_disposed) return;
+    _importErrorMessage = message;
+    notifyListeners();
+  }
 
   List<File> get frames => _frames;
   List<FrameInfo> get frameInfos => _frameInfos;
@@ -104,11 +123,14 @@ class SVGAViewModel extends ChangeNotifier {
     );
   }
 
-  // 清理所有状态
+  // 只清理当前模型拥有的图片目录，不影响正在准备的其他导入。
   Future<void> clearState() async {
-    print('开始清理状态...');
-    _frames.clear();
-    _frameInfos.clear();
+    ++_importRequest;
+    final previousDirectory = _framesDirectory;
+    _framesDirectory = null;
+    _importErrorMessage = null;
+    _frames = [];
+    _frameInfos = [];
     _currentFrameIndex = 0;
     _svgaFile = null;
     _currentFileName = null;
@@ -118,21 +140,26 @@ class SVGAViewModel extends ChangeNotifier {
     _memoryUsage = 0;
     _totalFileSizeMB = 0;
     _totalFrames = 0;
-    print('内存状态已清理');
-    
+    _frameWidth = 0;
+    _frameHeight = 0;
+    if (!_disposed) notifyListeners();
+    await _deleteFramesDirectory(previousDirectory);
+  }
+
+  Future<void> _deleteFramesDirectory(Directory? directory) async {
+    if (directory == null) return;
     try {
-      final tempDir = await getTemporaryDirectory();
-      final framesDir = Directory('${tempDir.path}/svga_frames');
-      if (await framesDir.exists()) {
-        await framesDir.delete(recursive: true);
-        print('临时目录已删除');
-      }
-    } catch (e) {
-      print('清理临时目录失败: $e');
+      if (await directory.exists()) await directory.delete(recursive: true);
+    } catch (error) {
+      debugPrint('清理预览临时目录失败：$error');
     }
-    
-    notifyListeners();
-    print('状态清理完成');
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    ++_importRequest;
+    super.dispose();
   }
 
   void setDragging(bool value) {
@@ -166,134 +193,121 @@ class SVGAViewModel extends ChangeNotifier {
   }
 
   Future<void> processSVGAFile(String filePath) async {
-    print('开始处理新的SVGA文件: ${path.basename(filePath)}');
-    
+    if (_disposed) return;
+    final request = ++_importRequest;
+    _importErrorMessage = null;
+    Directory? pendingDirectory;
+    MovieEntity? videoItem;
+    var failureMessage = '无法读取 SVGA 文件，请检查文件是否可访问。';
+
+    bool isCurrent() => !_disposed && request == _importRequest;
+
     try {
-      await clearState();
-      
-      imageCache.clear();
-      imageCache.clearLiveImages();
-      print('图片缓存已清空');
-
-      _currentFileName = path.basename(filePath);
-      
-      // 获取SVGA文件大小
-      _svgaFile = File(filePath);
-      if (_svgaFile != null && await _svgaFile!.exists()) {
-         _svgaFileSizeBytes = await _svgaFile!.length();
-        print('SVGA文件大小: $_svgaFileSizeBytes bytes (${svgaFileSizeText})');
+      final file = File(filePath);
+      final bytes = await file.readAsBytes();
+      failureMessage = '无法解析 SVGA 文件，文件可能已损坏或格式不受支持。';
+      videoItem = await SVGAParser().decodeFromBuffer(bytes);
+      final params = videoItem.params;
+      if (params.frames <= 0 ||
+          params.fps <= 0 ||
+          !params.viewBoxWidth.isFinite ||
+          !params.viewBoxHeight.isFinite ||
+          params.viewBoxWidth <= 0 ||
+          params.viewBoxHeight <= 0) {
+        throw const FormatException('SVGA 动画参数无效');
       }
-     
-      
-      notifyListeners();
-      
+      if (!isCurrent()) return;
+
+      failureMessage = '无法准备预览图片，请检查可用空间和目录权限后重试。';
       final tempDir = await getTemporaryDirectory();
-      final framesDir = Directory('${tempDir.path}/svga_frames');
-      if (await framesDir.exists()) {
-        await framesDir.delete(recursive: true);
-      }
-      await framesDir.create(recursive: true);
-      print('创建新的临时目录: ${framesDir.path}');
+      if (!isCurrent()) return;
+      final framesRoot = Directory(path.join(tempDir.path, 'svga_frames'));
+      await framesRoot.create(recursive: true);
+      pendingDirectory = await framesRoot.createTemp('import_');
+      final frames = <File>[];
+      final frameInfos = <FrameInfo>[];
+      var memoryUsage = 0.0;
+      var totalFileSizeBytes = 0;
 
-      print('设置新的SVGA文件路径: ${_svgaFile?.path}');
-      
-      final parser = SVGAParser();
-      final videoItem = await parser.decodeFromBuffer(
-        await File(filePath).readAsBytes(),
-      );
-      print('SVGA文件解析完成');
-
-      final images = videoItem.images;
-      
-      _totalFrames = videoItem.params.frames;
-      _fps = videoItem.params.fps.toDouble();
-      _duration = _totalFrames / _fps;
-      print('FPS: $_fps, 持续时间: $_duration秒');
-
-      _frameWidth = videoItem.params.viewBoxWidth.toInt();
-      _frameHeight = videoItem.params.viewBoxHeight.toInt();
-
-      final List<File> tempFrames = [];
-      final List<FrameInfo> tempFrameInfos = [];
-      double totalFileSizeBytes = 0;
-
-      print('开始提取帧图片，总数：${images.length}');
-      var index = 0;
-      for (var entry in images.entries) {
-        if (entry.value.isNotEmpty) {
-          final frameFile = _frameFileForResource(framesDir, entry.key);
-          if (frameFile == null) {
-            debugPrint('已忽略不安全的 SVGA 图片资源名');
-            continue;
-          }
+      for (final entry in videoItem.images.entries) {
+        if (!isCurrent()) return;
+        if (entry.value.isEmpty) continue;
+        final frameFile = _frameFileForResource(pendingDirectory, entry.key);
+        if (frameFile == null) {
+          debugPrint('已忽略不安全的 SVGA 图片资源名');
+          continue;
+        }
+        try {
+          final codec =
+              await instantiateImageCodec(Uint8List.fromList(entry.value));
           try {
-            final codec = await instantiateImageCodec(Uint8List.fromList(entry.value));
             final frame = await codec.getNextFrame();
-            final byteData = await frame.image.toByteData(format: ImageByteFormat.png);
-            
-            if (byteData != null) {
-              await frameFile.writeAsBytes(byteData.buffer.asUint8List());
-              print('成功写入帧 $index 到文件: ${frameFile.path}');
-              
-              // 计算内存占用
-              final frameMemoryMB = (frame.image.width * frame.image.height * 4) / (1024 * 1024);
-              _memoryUsage += frameMemoryMB;
-              
-              // 获取文件大小
-              final fileSizeBytes = await frameFile.length();
-              totalFileSizeBytes += fileSizeBytes;
-              
-              print('当前帧内存占用: ${frameMemoryMB.toStringAsFixed(2)} MB，文件大小: $fileSizeBytes bytes');
-              
-              if (await frameFile.exists()) {
-                tempFrames.add(frameFile);
-                
-                // 创建帧信息
-                final frameInfo = FrameInfo(
-                  file: frameFile,
-                  fileSizeBytes: fileSizeBytes,
-                  memoryUsageMB: frameMemoryMB,
-                  width: frame.image.width,
-                  height: frame.image.height,
-                );
-                tempFrameInfos.add(frameInfo);
-                
-                print('添加第 ${index + 1} 帧到临时数组，文件大小: ${frameInfo.fileSizeText}');
-              } else {
-                print('警告：帧文件未成功创建: ${frameFile.path}');
-              }
-              index++;
+            try {
+              final byteData =
+                  await frame.image.toByteData(format: ImageByteFormat.png);
+              if (byteData == null) continue;
+              await frameFile.writeAsBytes(byteData.buffer.asUint8List(
+                  byteData.offsetInBytes, byteData.lengthInBytes));
+              final fileSize = await frameFile.length();
+              final imageMemory =
+                  frame.image.width * frame.image.height * 4 / (1024 * 1024);
+              frames.add(frameFile);
+              frameInfos.add(FrameInfo(
+                file: frameFile,
+                fileSizeBytes: fileSize,
+                memoryUsageMB: imageMemory,
+                width: frame.image.width,
+                height: frame.image.height,
+              ));
+              memoryUsage += imageMemory;
+              totalFileSizeBytes += fileSize;
+            } finally {
+              frame.image.dispose();
             }
-          } catch (e) {
-            print('处理帧 $index 时出错: $e');
+          } finally {
+            codec.dispose();
           }
+        } on FileSystemException {
+          rethrow; // 写入失败不能用不完整的新预览替换旧内容。
+        } catch (error) {
+          debugPrint('提取 SVGA 图片失败：$error');
         }
       }
+      if (!isCurrent()) return;
 
-      if (tempFrames.isEmpty) {
-        print('未能从SVGA文件中提取到任何图片');
-      } else {
-        print('成功提取了 ${tempFrames.length} 帧图片');
-        _totalFileSizeMB = totalFileSizeBytes / (1024 * 1024);
-        print('临时文件总大小: ${_totalFileSizeMB.toStringAsFixed(1)} MB');
-      }
-      imageCache.clear();
-      imageCache.clearLiveImages();
-      print('再次清空图片缓存');
-      
-      _frames = List.from(tempFrames);
-      _frameInfos = List.from(tempFrameInfos);
+      // 到这里才提交新状态；此前的预览、选中项和图片文件始终可用。
+      final previousDirectory = _framesDirectory;
+      _framesDirectory = pendingDirectory;
+      pendingDirectory = null;
+      _svgaFile = file;
+      _currentFileName = path.basename(filePath);
+      _svgaFileSizeBytes = bytes.length;
+      _totalFrames = params.frames;
+      _fps = params.fps.toDouble();
+      _duration = _totalFrames / _fps;
+      _frameWidth = params.viewBoxWidth.toInt();
+      _frameHeight = params.viewBoxHeight.toInt();
+      _frames = frames;
+      _frameInfos = frameInfos;
       _currentFrameIndex = 0;
-      print('帧数组已更新，长度: ${_frames.length}');
-      
-      Future.microtask(() {
-        notifyListeners();
-        print('UI更新完成');
-      });
-    } catch (e) {
-      print('处理SVGA文件时出错: $e');
-      print(e.toString());
-      await clearState();
+      _memoryUsage = memoryUsage;
+      _totalFileSizeMB = totalFileSizeBytes / (1024 * 1024);
+      _importErrorMessage = null;
+      notifyListeners();
+      await _deleteFramesDirectory(previousDirectory);
+    } catch (error) {
+      debugPrint('导入 SVGA 失败：$error');
+      if (isCurrent()) {
+        if (error is PathNotFoundException) {
+          failureMessage = 'SVGA 文件已不存在，请重新选择文件。';
+        } else if (error is PathAccessException) {
+          failureMessage = '没有文件访问权限，请重新选择文件或检查目录权限。';
+        }
+        reportImportError(failureMessage);
+      }
+    } finally {
+      videoItem?.dispose();
+      await _deleteFramesDirectory(pendingDirectory);
     }
   }
 

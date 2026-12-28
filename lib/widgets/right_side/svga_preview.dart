@@ -9,7 +9,7 @@ class SVGAPreview extends StatefulWidget {
   final File file;
   final Size preferredSize;
   final GlobalKey? canvasKey;
-  final ValueChanged<String>? onLoaded;
+  final ValueChanged<File>? onLoaded;
   
   const SVGAPreview({super.key, required this.controller, required this.file, required this.preferredSize, this.canvasKey, this.onLoaded});
   
@@ -28,7 +28,7 @@ class _SVGAPreviewState extends State<SVGAPreview> {
   @override
   void didUpdateWidget(SVGAPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.file.path != widget.file.path) {
+    if (!identical(oldWidget.file, widget.file)) {
       print("SVGAPreview didUpdateWidget: SVGA文件【已】变化");
       _scheduleLoadSVGA();
     }
@@ -50,9 +50,9 @@ class _SVGAPreviewState extends State<SVGAPreview> {
       final videoItem = await parser.decodeFromBuffer(
         await file.readAsBytes(),
       );
-      if (mounted && widget.file.path == file.path) {
+      if (mounted && identical(widget.file, file)) {
         widget.controller.videoItem = videoItem;
-        widget.onLoaded?.call(file.path);
+        widget.onLoaded?.call(file);
         if (context.read<SVGAViewModel>().mode != DisplayMode.showBottom) {
           print("SVGAPreview 开始播放");
           widget.controller.repeat();

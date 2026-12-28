@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:path/path.dart' as path;
 import 'package:svga_previewer/services/preview_export_service.dart';
@@ -20,7 +21,7 @@ class AnimationPreview extends StatefulWidget {
 
 class _AnimationPreviewState extends State<AnimationPreview> {
   final _canvasKey = GlobalKey(debugLabel: 'SVGA 导出画布');
-  String? _loadedFilePath;
+  File? _loadedFile;
   SVGAAnimationController get controller => widget.controller;
 
   @override
@@ -70,7 +71,7 @@ class _AnimationPreviewState extends State<AnimationPreview> {
                   // stop 本身不通知监听者；保留同一进度并刷新侧栏播放图标。
                   controller.value = controller.value;
                 }
-                return _loadedFilePath == model.svgaFile?.path &&
+                return identical(_loadedFile, model.svgaFile) &&
                     PreviewExportService.canCapture(_canvasKey, controller);
               },
               onSave: () async {
@@ -92,7 +93,7 @@ class _AnimationPreviewState extends State<AnimationPreview> {
                         file: model.svgaFile!,
                         preferredSize: preferred,
                         canvasKey: _canvasKey,
-                        onLoaded: (filePath) => _loadedFilePath = filePath),
+                        onLoaded: (file) => _loadedFile = file),
                     IgnorePointer(
                         child: DecoratedBox(
                       decoration: BoxDecoration(
