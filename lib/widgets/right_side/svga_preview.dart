@@ -20,7 +20,7 @@ class _SVGAPreviewState extends State<SVGAPreview> {
   @override
   void initState() {
     super.initState();
-    _loadSVGA();
+    _scheduleLoadSVGA();
   }
 
   @override
@@ -28,12 +28,17 @@ class _SVGAPreviewState extends State<SVGAPreview> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.file.path != widget.file.path) {
       print("SVGAPreview didUpdateWidget: SVGA文件【已】变化");
-      _loadSVGA();
-    } else {
-      print("SVGAPreview didUpdateWidget: SVGA文件【未】变化");
+      _scheduleLoadSVGA();
     }
   }
   
+  void _scheduleLoadSVGA() {
+    // 首次从图片模式展开时，侧栏可能已监听控制器；不要在布局中 reset。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadSVGA();
+    });
+  }
+
   Future<void> _loadSVGA() async {
     try {
       widget.controller.reset();
@@ -43,9 +48,11 @@ class _SVGAPreviewState extends State<SVGAPreview> {
         await widget.file.readAsBytes(),
       );
       if (mounted) {
-        print("SVGAPreview 开始播放");
         widget.controller.videoItem = videoItem;
-        widget.controller.repeat();
+        if (context.read<SVGAViewModel>().mode != DisplayMode.showBottom) {
+          print("SVGAPreview 开始播放");
+          widget.controller.repeat();
+        }
       }
     } catch (e) {
       print('SVGAPreview 加载SVGA文件失败: $e');

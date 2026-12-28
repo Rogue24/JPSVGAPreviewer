@@ -5,6 +5,7 @@ import 'package:svga_previewer/theme/app_theme.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
 import 'package:svga_previewer/widgets/common/app_surface.dart';
 import 'package:svga_previewer/widgets/common/desktop_controls.dart';
+import 'package:svga_previewer/widgets/common/display_mode_transition.dart';
 import 'package:svga_previewer/widgets/left_side/left_side_screen.dart';
 import 'package:svga_previewer/widgets/right_side/right_side_screen.dart';
 import 'package:svgaplayer_flutter/player.dart';
@@ -66,7 +67,14 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Selector<SVGAViewModel, DisplayMode>(
+        selector: (_, model) => model.mode,
+        builder: (_, mode, child) =>
+            DisplayModeTransition(mode: mode, child: child!),
+        child: _buildLayout(context),
+      );
+
+  Widget _buildLayout(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
       final compact = constraints.maxWidth < AppMetrics.compactBreakpoint;
       final sidebarWidth = constraints.maxWidth >= AppMetrics.wideBreakpoint

@@ -68,6 +68,17 @@ abstract final class AppMetrics {
   ];
 }
 
+/// 排版动效的集中参数；临界阻尼保留弹簧的起停感，不做装饰性回弹。
+/// 这些是本项目调校值，不是 Apple 原生动画的私有参数。
+abstract final class AppMotion {
+  static final layoutSpring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 500);
+  static final fadeSpring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 850);
+  static const settleTolerance = Tolerance(distance: 0.0001, velocity: 0.001);
+  static const panelTravel = AppSpace.md;
+}
+
 abstract final class AppType {
   static const title = TextStyle(
     fontSize: 15,

@@ -5,6 +5,7 @@ import 'package:svga_previewer/theme/app_theme.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
 import 'package:svga_previewer/widgets/common/app_surface.dart';
 import 'package:svga_previewer/widgets/common/desktop_controls.dart';
+import 'package:svga_previewer/widgets/common/display_mode_transition.dart';
 import 'package:svga_previewer/widgets/left_side/background_color_bar.dart';
 import 'package:svga_previewer/widgets/left_side/display_mode_bar.dart';
 import 'package:svga_previewer/widgets/left_side/frames_list.dart';
@@ -43,11 +44,15 @@ class LeftSideScreen extends StatelessWidget {
             child: Padding(
           padding: const EdgeInsets.all(AppSpace.md),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (model.svgaFile != null &&
-                model.mode != DisplayMode.showBottom) ...[
-              SVGAControlBar(viewModel: model, controller: controller),
-              const ControlDivider(),
-            ],
+            if (model.svgaFile != null)
+              ModeControlsReveal(
+                key: const ValueKey('playback-controls-reveal'),
+                visible: model.mode != DisplayMode.showBottom,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  SVGAControlBar(viewModel: model, controller: controller),
+                  const ControlDivider(),
+                ]),
+              ),
             ToggleBorderBar(viewModel: model),
             const ControlDivider(),
             BackgroundColorBar(
