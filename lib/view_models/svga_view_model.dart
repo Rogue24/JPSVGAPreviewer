@@ -147,6 +147,24 @@ class SVGAViewModel extends ChangeNotifier {
     }
   }
 
+  File? _frameFileForResource(Directory framesDir, String resourceName) {
+    // 资源名来自外部文件，只接受单个文件名；不能截取 basename，避免重名覆盖。
+    if (resourceName.isEmpty ||
+        resourceName == '.' ||
+        resourceName == '..' ||
+        resourceName.contains('\u0000') ||
+        resourceName.contains('/') ||
+        resourceName.contains('\\') ||
+        RegExp(r'^[A-Za-z]:').hasMatch(resourceName)) {
+      return null;
+    }
+
+    final directoryPath = path.normalize(path.absolute(framesDir.path));
+    final filePath = path.normalize(path.join(directoryPath, resourceName));
+    if (!path.isWithin(directoryPath, filePath)) return null;
+    return File(filePath);
+  }
+
   Future<void> processSVGAFile(String filePath) async {
     print('开始处理新的SVGA文件: ${path.basename(filePath)}');
     
@@ -203,13 +221,17 @@ class SVGAViewModel extends ChangeNotifier {
       var index = 0;
       for (var entry in images.entries) {
         if (entry.value.isNotEmpty) {
+          final frameFile = _frameFileForResource(framesDir, entry.key);
+          if (frameFile == null) {
+            debugPrint('已忽略不安全的 SVGA 图片资源名');
+            continue;
+          }
           try {
             final codec = await instantiateImageCodec(Uint8List.fromList(entry.value));
             final frame = await codec.getNextFrame();
             final byteData = await frame.image.toByteData(format: ImageByteFormat.png);
             
             if (byteData != null) {
-              final frameFile = File('${framesDir.path}/${entry.key}');
               await frameFile.writeAsBytes(byteData.buffer.asUint8List());
               print('成功写入帧 $index 到文件: ${frameFile.path}');
               
