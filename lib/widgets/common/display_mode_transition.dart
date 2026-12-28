@@ -214,10 +214,18 @@ class DisplayModeMotion extends ChangeNotifier {
 
 /// 播放区按自然高度收展；底部排版按钮保持锚定，素材列表同步让出空间。
 class ModeControlsReveal extends StatelessWidget {
-  const ModeControlsReveal(
-      {super.key, required this.visible, required this.child});
+  const ModeControlsReveal({
+    super.key,
+    required this.visible,
+    required this.child,
+    this.horizontalClipOutset = 0,
+  }) : assert(horizontalClipOutset >= 0);
+
   final bool visible;
   final Widget child;
+
+  /// 借用外层已有的水平留白容纳绘制溢出，不改变布局和上下收展范围。
+  final double horizontalClipOutset;
 
   @override
   Widget build(BuildContext context) {
@@ -229,6 +237,7 @@ class ModeControlsReveal extends StatelessWidget {
       builder: (_, child) {
         final amount = motion.value.controls.clamp(0.0, 1.0);
         return ClipRect(
+          clipper: _ControlsRevealClipper(horizontalClipOutset),
           child: Align(
             alignment: Alignment.bottomCenter,
             heightFactor: amount,
@@ -250,4 +259,19 @@ class ModeControlsReveal extends StatelessWidget {
       },
     );
   }
+}
+
+/// 只扩展左右绘制边界；退场内容仍按收展后的高度裁剪。
+class _ControlsRevealClipper extends CustomClipper<Rect> {
+  const _ControlsRevealClipper(this.horizontalOutset);
+
+  final double horizontalOutset;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+      -horizontalOutset, 0, size.width + horizontalOutset, size.height);
+
+  @override
+  bool shouldReclip(_ControlsRevealClipper oldClipper) =>
+      horizontalOutset != oldClipper.horizontalOutset;
 }

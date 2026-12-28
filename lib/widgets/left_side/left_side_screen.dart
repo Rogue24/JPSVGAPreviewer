@@ -48,6 +48,8 @@ class LeftSideScreen extends StatelessWidget {
               ModeControlsReveal(
                 key: const ValueKey('playback-controls-reveal'),
                 visible: model.mode != DisplayMode.showBottom,
+                // 两端滑块和光晕可以画入面板已有的内边距。
+                horizontalClipOutset: AppSpace.md,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   SVGAControlBar(viewModel: model, controller: controller),
                   const ControlDivider(),

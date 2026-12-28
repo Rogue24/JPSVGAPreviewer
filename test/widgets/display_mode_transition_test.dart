@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -114,6 +116,75 @@ void main() {
         tester.getSize(find.byKey(_imageKey)).height, greaterThan(imageHeight));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byKey(_controlsKey)).height, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final progress in [0.0, 1.0]) {
+    testWidgets('播放区展开时，${(progress * 100).round()}% 端点的圆形滑块完整绘制',
+        (tester) async {
+      final captureKey = GlobalKey();
+      final harness =
+          await _pump(tester, withMovie: true, captureKey: captureKey);
+      await _waitForMovie(tester, harness.controller);
+      harness.controller.stop();
+      harness.controller.value = progress;
+      await tester.pumpAndSettle();
+
+      final slider = find.byType(Slider);
+      final theme = SliderTheme.of(tester.element(slider));
+      final track = theme.trackShape!.getPreferredRect(
+        parentBox: tester.renderObject<RenderBox>(slider),
+        sliderTheme: theme,
+        isEnabled: true,
+      );
+      final thumbRadius =
+          theme.thumbShape!.getPreferredSize(true, false).width / 2;
+      // 取样轨道外侧的半圆内部，避免仅检查控件尺寸却漏掉祖先的裁剪。
+      final point = tester.getTopLeft(slider) +
+          Offset(
+            progress == 0
+                ? track.left - thumbRadius / 2
+                : track.right + thumbRadius / 2,
+            track.center.dy,
+          );
+      expect(await _pixelAt(tester, captureKey, point), [201, 180, 255, 255]);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('播放区收展只限制上下，左右保留滑块光晕的绘制空间', (tester) async {
+    final harness = await _pump(tester, withMovie: true);
+    await _waitForMovie(tester, harness.controller);
+    harness.controller.stop();
+    await tester.pumpAndSettle();
+    final slider = find.byType(Slider);
+    final theme = SliderTheme.of(tester.element(slider));
+    final overlayRadius =
+        theme.overlayShape!.getPreferredSize(true, false).width / 2;
+    final clipFinder = find
+        .descendant(
+            of: find.byKey(_controlsKey), matching: find.byType(ClipRect))
+        .first;
+
+    void expectClip() {
+      final box = tester.renderObject<RenderClipRect>(clipFinder);
+      final clip = box.clipper?.getClip(box.size) ?? Offset.zero & box.size;
+      expect(clip.left, lessThanOrEqualTo(-overlayRadius));
+      expect(clip.right, greaterThanOrEqualTo(box.size.width + overlayRadius));
+      expect(clip.top, 0);
+      expect(clip.bottom, box.size.height);
+    }
+
+    expectClip();
+    final expandedHeight = tester.getSize(clipFinder).height;
+    await harness.model.setMode(DisplayMode.showBottom);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    expect(
+        tester.getSize(clipFinder).height, inExclusiveRange(0, expandedHeight));
+    expectClip();
+    await tester.pumpAndSettle();
+    expect(tester.getSize(clipFinder).height, 0);
     expect(tester.takeException(), isNull);
   });
 
@@ -357,6 +428,7 @@ Future<({PreviewTestModel model, SVGAAnimationController controller})> _pump(
   Size size = const Size(760, 800),
   double scale = 1,
   Future<void>? decodeGate,
+  GlobalKey? captureKey,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -382,7 +454,9 @@ Future<({PreviewTestModel model, SVGAAnimationController controller})> _pump(
             disableAnimations: reduceMotion,
             textScaler: TextScaler.linear(scale),
           ),
-          child: child!,
+          child: captureKey == null
+              ? child!
+              : RepaintBoundary(key: captureKey, child: child),
         ),
         home: const MyHomePage(),
       ),
@@ -396,6 +470,23 @@ Future<({PreviewTestModel model, SVGAAnimationController controller})> _pump(
     controller:
         tester.widget<RightSideScreen>(find.byType(RightSideScreen)).controller
   );
+}
+
+Future<List<int>> _pixelAt(
+    WidgetTester tester, GlobalKey key, Offset globalPoint) async {
+  return (await tester.runAsync(() async {
+    final boundary =
+        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final point = boundary.globalToLocal(globalPoint);
+    final image = await boundary.toImage();
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final index = (point.dy.floor() * image.width + point.dx.floor()) * 4;
+      return data!.buffer.asUint8List().sublist(index, index + 4);
+    } finally {
+      image.dispose();
+    }
+  }))!;
 }
 
 Future<void> _waitForMovie(
