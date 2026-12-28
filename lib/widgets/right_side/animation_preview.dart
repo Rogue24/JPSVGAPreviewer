@@ -1,4 +1,7 @@
 import 'dart:math' as math;
+import 'package:path/path.dart' as path;
+import 'package:svga_previewer/services/preview_export_service.dart';
+import 'package:svga_previewer/widgets/common/preview_context_menu.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 import 'package:svga_previewer/theme/app_theme.dart';
@@ -7,9 +10,18 @@ import 'package:svga_previewer/widgets/common/app_surface.dart';
 import 'package:svga_previewer/widgets/right_side/svga_preview.dart';
 import 'package:svgaplayer_flutter/player.dart';
 
-class AnimationPreview extends StatelessWidget {
+class AnimationPreview extends StatefulWidget {
   const AnimationPreview({super.key, required this.controller});
   final SVGAAnimationController controller;
+
+  @override
+  State<AnimationPreview> createState() => _AnimationPreviewState();
+}
+
+class _AnimationPreviewState extends State<AnimationPreview> {
+  final _canvasKey = GlobalKey(debugLabel: 'SVGA 导出画布');
+  String? _loadedFilePath;
+  SVGAAnimationController get controller => widget.controller;
 
   @override
   Widget build(BuildContext context) {
@@ -48,26 +60,53 @@ class AnimationPreview extends StatelessWidget {
               child: SizedBox(
             width: fitted.width,
             height: fitted.height,
-            child: Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
-                children: [
-                  SVGAPreview(
-                      controller: controller,
-                      file: model.svgaFile!,
-                      preferredSize: preferred),
-                  IgnorePointer(
-                      child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: model.showBorder
-                          ? Border.all(color: AppColors.border)
-                          : null,
-                      borderRadius:
-                          BorderRadius.circular(AppMetrics.previewRadius),
-                    ),
-                    child: SizedBox(width: fitted.width, height: fitted.height),
-                  )),
-                ]),
+            child: PreviewContextMenu(
+              key: const ValueKey('animation-context-target'),
+              label: '是否保存该帧到本地',
+              dismissOnChange: Listenable.merge([model, controller]),
+              beforeOpen: () {
+                if (controller.isAnimating) {
+                  controller.stop();
+                  // stop 本身不通知监听者；保留同一进度并刷新侧栏播放图标。
+                  controller.value = controller.value;
+                }
+                return _loadedFilePath == model.svgaFile?.path &&
+                    PreviewExportService.canCapture(_canvasKey, controller);
+              },
+              onSave: () async {
+                final frame =
+                    (controller.currentFrame + 1).toString().padLeft(4, '0');
+                final name = path.basenameWithoutExtension(
+                    model.currentFileName ?? 'animation');
+                final bytes = await PreviewExportService.captureAnimationFrame(
+                    _canvasKey, controller);
+                return PreviewExportService.savePng(
+                    bytes, '${name}_frame_$frame.png');
+              },
+              child: Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    SVGAPreview(
+                        controller: controller,
+                        file: model.svgaFile!,
+                        preferredSize: preferred,
+                        canvasKey: _canvasKey,
+                        onLoaded: (filePath) => _loadedFilePath = filePath),
+                    IgnorePointer(
+                        child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: model.showBorder
+                            ? Border.all(color: AppColors.border)
+                            : null,
+                        borderRadius:
+                            BorderRadius.circular(AppMetrics.previewRadius),
+                      ),
+                      child:
+                          SizedBox(width: fitted.width, height: fitted.height),
+                    )),
+                  ]),
+            ),
           )),
         ]);
       });

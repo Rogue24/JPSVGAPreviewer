@@ -8,8 +8,10 @@ class SVGAPreview extends StatefulWidget {
   final SVGAAnimationController controller;
   final File file;
   final Size preferredSize;
+  final GlobalKey? canvasKey;
+  final ValueChanged<String>? onLoaded;
   
-  const SVGAPreview({super.key, required this.controller, required this.file, required this.preferredSize});
+  const SVGAPreview({super.key, required this.controller, required this.file, required this.preferredSize, this.canvasKey, this.onLoaded});
   
   @override
   State<SVGAPreview> createState() => _SVGAPreviewState();
@@ -44,15 +46,19 @@ class _SVGAPreviewState extends State<SVGAPreview> {
       widget.controller.reset();
       final parser = SVGAParser(); // 如果使用的是const parser，这里会是同一个实例
       print("SVGAPreview parser.hashCode: ${parser.hashCode}");
+      final file = widget.file;
       final videoItem = await parser.decodeFromBuffer(
-        await widget.file.readAsBytes(),
+        await file.readAsBytes(),
       );
-      if (mounted) {
+      if (mounted && widget.file.path == file.path) {
         widget.controller.videoItem = videoItem;
+        widget.onLoaded?.call(file.path);
         if (context.read<SVGAViewModel>().mode != DisplayMode.showBottom) {
           print("SVGAPreview 开始播放");
           widget.controller.repeat();
         }
+      } else {
+        videoItem.dispose();
       }
     } catch (e) {
       print('SVGAPreview 加载SVGA文件失败: $e');
@@ -80,7 +86,8 @@ class _SVGAPreviewState extends State<SVGAPreview> {
           ),
           clipBehavior: viewModel.allowDrawingOverflow ? Clip.none : Clip.hardEdge,
           child: SVGAImage(
-            widget.controller, 
+            widget.controller,
+            key: widget.canvasKey,
             fit: BoxFit.contain,
             // 进度到达 100% 时保留末帧，避免完成状态触发自动清屏。
             clearsAfterStop: false,

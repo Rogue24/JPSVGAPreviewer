@@ -1,5 +1,8 @@
 import 'dart:ui' as ui;
 import 'dart:io';
+import 'package:path/path.dart' as path;
+import 'package:svga_previewer/services/preview_export_service.dart';
+import 'package:svga_previewer/widgets/common/preview_context_menu.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -78,29 +81,42 @@ class FramePreview extends StatelessWidget {
               child: Padding(
             padding: const EdgeInsets.all(AppSpace.md),
             child: Center(
-                child: Container(
-              decoration: BoxDecoration(
-                color: model.previewBackgroundColor,
-                border: model.showBorder
-                    ? Border.all(color: AppColors.border)
-                    : null,
-                borderRadius: model.showBorder
-                    ? BorderRadius.circular(AppMetrics.previewRadius)
-                    : null,
-              ),
-              child: Image.file(
-                file,
-                key: ValueKey(
-                    'preview_${model.currentFileName}_${model.currentFrameIndex}'),
-                fit: BoxFit.contain,
-                gaplessPlayback: false,
-                semanticLabel: '图片资源 $name',
-                errorBuilder: (_, __, ___) => const EmptyPreview(
-                  icon: CupertinoIcons.exclamationmark_triangle,
-                  title: '无法显示这张图片',
-                ),
-              ),
-            )),
+                child: PreviewContextMenu(
+                    key: const ValueKey('image-context-target'),
+                    label: '是否保存到本地',
+                    dismissOnChange: model,
+                    onSave: () async {
+                      final animationName = path.basenameWithoutExtension(
+                          model.currentFileName ?? 'animation');
+                      final imageName =
+                          path.basenameWithoutExtension(file.path);
+                      final bytes = await file.readAsBytes();
+                      return PreviewExportService.savePng(
+                          bytes, '${animationName}_image_$imageName.png');
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: model.previewBackgroundColor,
+                        border: model.showBorder
+                            ? Border.all(color: AppColors.border)
+                            : null,
+                        borderRadius: model.showBorder
+                            ? BorderRadius.circular(AppMetrics.previewRadius)
+                            : null,
+                      ),
+                      child: Image.file(
+                        file,
+                        key: ValueKey(
+                            'preview_${model.currentFileName}_${model.currentFrameIndex}'),
+                        fit: BoxFit.contain,
+                        gaplessPlayback: false,
+                        semanticLabel: '图片资源 $name',
+                        errorBuilder: (_, __, ___) => const EmptyPreview(
+                          icon: CupertinoIcons.exclamationmark_triangle,
+                          title: '无法显示这张图片',
+                        ),
+                      ),
+                    ))),
           )),
         ]);
       });
