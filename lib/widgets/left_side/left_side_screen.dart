@@ -6,6 +6,7 @@ import 'package:svga_previewer/view_models/svga_view_model.dart';
 import 'package:svga_previewer/widgets/common/app_surface.dart';
 import 'package:svga_previewer/widgets/common/desktop_controls.dart';
 import 'package:svga_previewer/widgets/common/display_mode_transition.dart';
+import 'package:svga_previewer/widgets/common/scroll_edge_fade.dart';
 import 'package:svga_previewer/widgets/left_side/background_color_bar.dart';
 import 'package:svga_previewer/widgets/left_side/display_mode_bar.dart';
 import 'package:svga_previewer/widgets/left_side/frames_list.dart';
@@ -37,7 +38,7 @@ class LeftSideScreen extends StatelessWidget {
         child: resources,
       );
       final controls = Padding(
-        // 控制面板贴住列表的渐变边界，不再额外留出一条空隙。
+        // 列表在自己的区域内淡出，控制面板位置和整体高度保持不变。
         padding:
             const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
         child: GlassSurface(
@@ -98,7 +99,7 @@ class LeftSideScreen extends StatelessWidget {
   }
 }
 
-/// 根据列表实际的滚动余量显示上下遮罩；列表和滚动状态本身不参与重建。
+/// 根据实际滚动余量淡出上下边缘，不向透明面板叠加实体色条。
 class _ResourceViewport extends StatefulWidget {
   const _ResourceViewport(
       {super.key, required this.child, required this.enabled});
@@ -161,34 +162,17 @@ class _ResourceViewportState extends State<_ResourceViewport> {
     super.dispose();
   }
 
-  Widget _fade({required bool top}) {
-    return Positioned(
-      // 与网格的水平内边距一致，不盖住侧栏外框和滚动条。
-      left: AppSpace.sm,
-      right: AppSpace.sm,
-      top: top ? 0 : null,
-      bottom: top ? null : 0,
-      height: AppMetrics.resourceFadeHeight,
-      child: DecoratedBox(
-        key: ValueKey(top ? 'resource-top-fade' : 'resource-bottom-fade'),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: top
-                ? [AppColors.panel, AppColors.panel.withOpacity(0)]
-                : [AppColors.panel.withOpacity(0), AppColors.panel],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Stack(fit: StackFit.expand, children: [
-      // 滚动监听处理位置变化；尺寸监听处理首帧、窗口缩放和资源数量变化。
-      NotificationListener<ScrollMetricsNotification>(
+    return ValueListenableBuilder<({bool top, bool bottom})>(
+      valueListenable: _edges,
+      builder: (_, edges, child) => ScrollEdgeFade(
+        fadeTop: widget.enabled && edges.top,
+        fadeBottom: widget.enabled && edges.bottom,
+        child: child!,
+      ),
+      // 只刷新透明度蒙版，保留列表子树和滚动状态。
+      child: NotificationListener<ScrollMetricsNotification>(
         onNotification: (notification) {
           if (notification.depth == 0) _updateEdges(notification.metrics);
           return false;
@@ -201,15 +185,6 @@ class _ResourceViewportState extends State<_ResourceViewport> {
           child: widget.child,
         ),
       ),
-      IgnorePointer(
-        child: ValueListenableBuilder<({bool top, bool bottom})>(
-          valueListenable: _edges,
-          builder: (_, edges, __) => Stack(fit: StackFit.expand, children: [
-            if (widget.enabled && edges.top) _fade(top: true),
-            if (widget.enabled && edges.bottom) _fade(top: false),
-          ]),
-        ),
-      ),
-    ]);
+    );
   }
 }

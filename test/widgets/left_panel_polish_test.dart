@@ -9,6 +9,7 @@ import 'package:svga_previewer/theme/app_theme.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
 import 'package:svga_previewer/widgets/common/app_surface.dart';
 import 'package:svga_previewer/widgets/common/desktop_controls.dart';
+import 'package:svga_previewer/widgets/common/scroll_edge_fade.dart';
 import 'package:svga_previewer/widgets/left_side/display_mode_bar.dart';
 import 'package:svga_previewer/widgets/left_side/background_color_bar.dart';
 import 'package:svga_previewer/widgets/left_side/frames_list.dart';
@@ -21,107 +22,125 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final height in [720.0, 300.0]) {
-    testWidgets('侧栏高度 $height：到顶不遮罩、底部溢出有遮罩且控制区无空隙', (tester) async {
+    testWidgets('侧栏高度 $height：用透明淡出衔接边界，保持控制区位置和首尾留白', (tester) async {
       await _pumpSidebar(tester, height: height);
       final viewport = find.byKey(const ValueKey('resource-viewport'));
-      final fade = find.byKey(const ValueKey('resource-bottom-fade'));
-      expect(fade, findsOneWidget);
-      expect(find.byKey(const ValueKey('resource-top-fade')), findsNothing);
-      final decoration =
-          tester.widget<DecoratedBox>(fade).decoration as BoxDecoration;
-      final gradient = decoration.gradient! as LinearGradient;
-      expect(gradient.begin, Alignment.topCenter);
-      expect(gradient.end, Alignment.bottomCenter);
-      expect(gradient.colors.first.alpha, 0);
-      expect(gradient.colors.last, AppColors.panel);
-      expect(tester.getSize(fade).height, AppMetrics.resourceFadeHeight);
-      expect(tester.getSize(fade).height, lessThanOrEqualTo(AppSpace.lg));
-      expect(tester.getRect(fade).left,
-          tester.getRect(viewport).left + AppSpace.sm);
-      expect(tester.getRect(fade).right,
-          tester.getRect(viewport).right - AppSpace.sm);
-      final pointer =
-          find.ancestor(of: fade, matching: find.byType(IgnorePointer)).first;
-      expect(tester.widget<IgnorePointer>(pointer).ignoring, isTrue);
+      final fade = tester.widget<ScrollEdgeFade>(find.byType(ScrollEdgeFade));
+      _expectResourceEdges(tester, top: false, bottom: true);
+      expect(fade.extent, AppMetrics.resourceFadeHeight);
+      expect(fade.extent, AppSpace.lg);
+      expect(tester.getRect(find.byType(ScrollEdgeFade)),
+          tester.getRect(viewport));
+      final grid = tester.widget<GridView>(find.descendant(
+          of: find.byType(FramesList), matching: find.byType(GridView)));
+      expect(grid.padding,
+          const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.lg));
+      final header = find
+          .ancestor(of: find.text('图片素材'), matching: find.byType(Row))
+          .first;
+      final firstCard = find
+          .descendant(
+              of: find.byType(FramesList), matching: find.byType(TextButton))
+          .first;
+      final headerRect = tester.getRect(header);
+      final topGap =
+          headerRect.top - tester.getRect(find.byType(LeftSideScreen)).top;
+      final bottomGap = tester.getRect(firstCard).top - headerRect.bottom;
+      expect(topGap, AppSpace.md);
+      expect(bottomGap, closeTo(topGap, 0.001));
       expect(tester.getBottomRight(viewport).dy,
           closeTo(tester.getTopLeft(find.byType(GlassSurface)).dy, 0.001));
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('遮罩随列表到顶、中间、到底正确切换，拖动后仍可选择素材', (tester) async {
+  for (final mode in [DisplayMode.showAll, DisplayMode.showBottom]) {
+    testWidgets('$mode：置顶无顶部渐隐，卡片越过上边界才出现，回顶后立即隐藏', (tester) async {
+      final scene = await _pumpSidebar(tester, height: 600);
+      await scene.model.setMode(mode);
+      await tester.pumpAndSettle();
+      final position = _resourcePosition(tester);
+      final viewport = find.byKey(const ValueKey('resource-viewport'));
+      final firstCard = find
+          .descendant(
+              of: find.byType(FramesList), matching: find.byType(TextButton))
+          .first;
+      expect(position.maxScrollExtent, greaterThan(1));
+      expect(position.pixels, position.minScrollExtent);
+      expect(tester.getRect(firstCard).top,
+          closeTo(tester.getRect(viewport).top, 0.001));
+      _expectResourceEdges(tester, top: false, bottom: true);
+
+      position.jumpTo(position.minScrollExtent + 1);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(firstCard).top,
+          lessThan(tester.getRect(viewport).top));
+      _expectResourceEdges(tester, top: true, bottom: true);
+      expect(_resourcePosition(tester), same(position));
+
+      position.jumpTo(position.minScrollExtent);
+      await tester.pumpAndSettle();
+      _expectResourceEdges(tester, top: false, bottom: true);
+      expect(tester.getRect(firstCard).top,
+          closeTo(tester.getRect(viewport).top, 0.001));
+      expect(scene.model.currentFrameIndex, 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('透明淡出随到顶、中间、到底切换，不重建滚动状态且仍可选择素材', (tester) async {
     final scene = await _pumpSidebar(tester);
-    final top = find.byKey(const ValueKey('resource-top-fade'));
-    final bottom = find.byKey(const ValueKey('resource-bottom-fade'));
     final position = _resourcePosition(tester);
     expect(position.maxScrollExtent, greaterThan(0));
-    expect(top, findsNothing);
-    expect(bottom, findsOneWidget);
+    _expectResourceEdges(tester, top: false, bottom: true);
     position.jumpTo(position.maxScrollExtent / 2);
     await tester.pumpAndSettle();
-    expect(top, findsOneWidget);
-    expect(bottom, findsOneWidget);
-    final topGradient =
-        (tester.widget<DecoratedBox>(top).decoration as BoxDecoration).gradient!
-            as LinearGradient;
-    expect(topGradient.colors.first, AppColors.panel);
-    expect(topGradient.colors.last.alpha, 0);
+    _expectResourceEdges(tester, top: true, bottom: true);
+    expect(_resourcePosition(tester), same(position));
     position.jumpTo(position.maxScrollExtent);
     await tester.pumpAndSettle();
-    expect(top, findsOneWidget);
-    expect(bottom, findsNothing);
+    _expectResourceEdges(tester, top: true, bottom: false);
+    expect(_resourcePosition(tester), same(position));
     position.jumpTo(position.minScrollExtent);
     await tester.pumpAndSettle();
-    expect(top, findsNothing);
-    expect(bottom, findsOneWidget);
+    _expectResourceEdges(tester, top: false, bottom: true);
     await tester.tap(find.text('图 2'));
     await tester.pumpAndSettle();
     expect(scene.model.currentFrameIndex, 1);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('内容不足一屏不显示遮罩，窗口收缩与展开后重新计算边界', (tester) async {
+  testWidgets('内容不足一屏不淡出，窗口收缩与展开后重新计算边界', (tester) async {
     final scene = await _pumpSidebar(tester, resourceCount: 4);
-    final top = find.byKey(const ValueKey('resource-top-fade'));
-    final bottom = find.byKey(const ValueKey('resource-bottom-fade'));
-    expect(top, findsNothing);
-    expect(bottom, findsNothing);
+    _expectResourceEdges(tester, top: false, bottom: false);
     scene.height.value = 300;
     await tester.pumpAndSettle();
-    expect(top, findsNothing);
-    expect(bottom, findsOneWidget);
+    _expectResourceEdges(tester, top: false, bottom: true);
     final position = _resourcePosition(tester);
     position.jumpTo(position.maxScrollExtent);
     await tester.pumpAndSettle();
-    expect(top, findsOneWidget);
-    expect(bottom, findsNothing);
+    _expectResourceEdges(tester, top: true, bottom: false);
     scene.height.value = 720;
     await tester.pumpAndSettle();
-    expect(top, findsNothing);
-    expect(bottom, findsNothing);
+    _expectResourceEdges(tester, top: false, bottom: false);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('资源数量减少或清空后，不保留旧滚动遮罩', (tester) async {
+  testWidgets('资源数量减少或清空后，不保留旧的透明淡出', (tester) async {
     final scene = await _pumpSidebar(tester);
-    final top = find.byKey(const ValueKey('resource-top-fade'));
-    final bottom = find.byKey(const ValueKey('resource-bottom-fade'));
     final position = _resourcePosition(tester);
     position.jumpTo(position.maxScrollExtent / 2);
     await tester.pumpAndSettle();
-    expect(top, findsOneWidget);
-    expect(bottom, findsOneWidget);
+    _expectResourceEdges(tester, top: true, bottom: true);
     scene.model.fixture.images
         .removeRange(2, scene.model.fixture.images.length);
     scene.model.setShowBorder(false);
     await tester.pumpAndSettle();
-    expect(top, findsNothing);
-    expect(bottom, findsNothing);
+    _expectResourceEdges(tester, top: false, bottom: false);
     scene.model.fixture.images.clear();
     scene.model.setShowBorder(true);
     await tester.pumpAndSettle();
-    expect(top, findsNothing);
-    expect(bottom, findsNothing);
+    _expectResourceEdges(tester, top: false, bottom: false);
     expect(tester.takeException(), isNull);
   });
 
@@ -381,6 +400,13 @@ void main() {
     expect(scene.model.mode, DisplayMode.showAll);
     expect(tester.takeException(), isNull);
   });
+}
+
+void _expectResourceEdges(WidgetTester tester,
+    {required bool top, required bool bottom}) {
+  final fade = tester.widget<ScrollEdgeFade>(find.byType(ScrollEdgeFade));
+  expect(fade.fadeTop, top);
+  expect(fade.fadeBottom, bottom);
 }
 
 ScrollPosition _resourcePosition(WidgetTester tester) {

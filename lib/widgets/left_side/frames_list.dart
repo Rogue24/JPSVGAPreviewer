@@ -15,8 +15,9 @@ class FramesList extends StatelessWidget {
             AppType.body.fontSize!;
     return GridView.builder(
       key: PageStorageKey('resources_${viewModel.currentFileName}'),
+      // 顶部间距由标题的下内边距统一提供，避免再叠一层列表留白。
       padding:
-          const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
+          const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.lg),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         crossAxisSpacing: AppSpace.sm,
