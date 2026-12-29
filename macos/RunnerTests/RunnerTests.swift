@@ -6,7 +6,7 @@ import XCTest
 class RunnerTests: XCTestCase {
 
   @MainActor
-  func testPrivacyPolicyUsesTheExistingHTTPSURL() throws {
+  func testPrivacyPolicyUsesThePublishedHTTPSURL() throws {
     let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
     var requestedURLs: [URL] = []
 
@@ -17,7 +17,7 @@ class RunnerTests: XCTestCase {
 
     XCTAssertTrue(opened)
     XCTAssertEqual(requestedURLs.map(\.absoluteString), [
-      "https://github.com/Rogue24/privacy-policy/blob/main/svga_previewer_privacy.html"
+      "https://rogue24.github.io/privacy-policy/svga_previewer_privacy.html"
     ])
   }
 

@@ -22,7 +22,7 @@ class AppDelegate: FlutterAppDelegate {
   func openPrivacyPolicyURL(
     using openURL: (URL) -> Bool = { NSWorkspace.shared.open($0) }
   ) -> Bool {
-    guard let url = URL(string: "https://github.com/Rogue24/privacy-policy/blob/main/svga_previewer_privacy.html") else {
+    guard let url = URL(string: "https://rogue24.github.io/privacy-policy/svga_previewer_privacy.html") else {
       return false
     }
     return openURL(url)
