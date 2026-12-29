@@ -14,15 +14,21 @@ ButtonStyle desktopButtonStyle(
     )),
     foregroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return AppColors.muted;
-      return selected ? AppColors.accentText : AppColors.text;
+      return prominent
+          ? AppColors.onAccent
+          : (selected ? AppColors.accentText : AppColors.text);
     }),
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return AppColors.panel;
       if (states.contains(WidgetState.pressed)) {
-        return prominent ? AppColors.accentPressed : AppColors.control;
+        return prominent
+            ? AppColors.accentPressed
+            : (selected ? AppColors.selectionPressed : AppColors.control);
       }
       if (states.contains(WidgetState.hovered)) {
-        return prominent ? AppColors.accentHover : AppColors.elevated;
+        return prominent
+            ? AppColors.accentHover
+            : (selected ? AppColors.selectionHover : AppColors.elevated);
       }
       if (prominent) return AppColors.accentFill;
       return selected ? AppColors.selection : Colors.transparent;
@@ -32,7 +38,7 @@ ButtonStyle desktopButtonStyle(
         return const BorderSide(color: AppColors.accent, width: 2);
       }
       return BorderSide(
-          color: selected ? AppColors.accent : Colors.transparent);
+          color: selected || prominent ? AppColors.accent : Colors.transparent);
     }),
     overlayColor: WidgetStateProperty.all(AppColors.hover),
     animationDuration: AppMetrics.motion,
@@ -78,9 +84,11 @@ class DesktopButton extends StatelessWidget {
                       style: AppType.label.copyWith(
                           color: onPressed == null
                               ? AppColors.muted
-                              : (selected
-                                  ? AppColors.accentText
-                                  : AppColors.text)))),
+                              : (prominent
+                                  ? AppColors.onAccent
+                                  : (selected
+                                      ? AppColors.accentText
+                                      : AppColors.text))))),
             ]),
     );
     return Tooltip(message: tooltip ?? label, child: button);
@@ -132,7 +140,9 @@ class DesktopToggle extends StatelessWidget {
               border: Border.all(
                   color: MediaQuery.highContrastOf(context)
                       ? AppColors.secondary
-                      : AppColors.highlight),
+                      : (value && onChanged != null
+                          ? AppColors.accent
+                          : AppColors.controlOutline)),
             ),
             child: AnimatedAlign(
               duration: motion,

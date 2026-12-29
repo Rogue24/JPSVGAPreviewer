@@ -2,31 +2,37 @@ import 'package:flutter/material.dart';
 
 /// 深色桌面界面的语义样式；预览背景色由业务模型独立管理。
 abstract final class AppColors {
-  static const window = Color(0xFF141218);
-  static const panel = Color(0xFF1D1C25);
-  static const canvas = Color(0xFF17161D);
-  static const elevated = Color(0xFF292733);
-  static const control = Color(0xFF33303F);
-  static const glass = Color(0xC72C2938);
-  static const glassSolid = Color(0xFF2C2938);
+  // 中性石墨灰承载内容；蓝色只强调操作、选中和键盘焦点。
+  static const window = Color(0xFF15171B);
+  static const panel = Color(0xFF1D2026);
+  static const canvas = Color(0xFF171A1F);
+  static const elevated = Color(0xFF2B3038);
+  static const control = Color(0xFF414854);
+  static const glass = Color(0xC7292E36);
+  static const glassSolid = Color(0xFF2C313A);
   static const glassHighlight = Color(0x12FFFFFF);
   static const glassClear = Color(0x00FFFFFF);
   static const scrim = Color(0x99000000);
-  static const border = Color(0xFF3C3849);
-  static const separator = Color(0xFF302C3A);
+  static const border = Color(0xFF505A69);
+  static const separator = Color(0xFF333B46);
   static const highlight = Color(0x24FFFFFF);
-  static const text = Color(0xFFF1EFF7);
-  static const secondary = Color(0xFFB5B0C1);
-  static const muted = Color(0xFF9690A5);
-  static const accent = Color(0xFFA386FA);
-  static const accentFill = Color(0xFF7955CE);
-  static const accentHover = Color(0xFF8964DE);
-  static const accentPressed = Color(0xFF6946BD);
-  static const accentText = Color(0xFFC9B4FF);
-  static const selection = Color(0xFF332A49);
+  static const text = Color(0xFFF5F7FA);
+  static const secondary = Color(0xFFD2D8E1);
+  static const muted = Color(0xFFAEB7C4);
+  static const accent = Color(0xFF60ADFF);
+  static const accentFill = Color(0xFF0A74DA);
+  static const accentHover = Color(0xFF2184E7);
+  static const accentPressed = Color(0xFF095FB5);
+  static const accentText = Color(0xFF91C5FF);
+  static const onAccent = Color(0xFFFFFFFF);
+  static const selection = Color(0xFF203D5F);
+  static const selectionHover = Color(0xFF24466C);
+  static const selectionPressed = Color(0xFF274B72);
+  static const sliderTrack = Color(0xFF8795A8);
+  static const controlOutline = Color(0xFF8795A8);
   static const hover = Color(0x14FFFFFF);
   static const pressed = Color(0x24FFFFFF);
-  static const frameValue = Color(0xFFACD8EB);
+  static const frameValue = Color(0xFFA3D6FF);
   static const previewCyan = Color(0xFF64C7C3);
   static const shadow = Color(0x40000000);
 }
@@ -47,6 +53,7 @@ abstract final class AppMetrics {
   static const previewRadius = 6.0;
   static const controlHeight = 32.0;
   static const iconSize = 16.0;
+  static const fileIconExtent = 40.0;
   static const sidebarWidth = 224.0;
   static const wideSidebarWidth = 240.0;
   static const compactBreakpoint = 620.0;
@@ -80,6 +87,11 @@ abstract final class AppMotion {
 }
 
 abstract final class AppType {
+  static const fileEmoji = TextStyle(
+    fontFamily: 'Apple Color Emoji',
+    fontSize: 28,
+    height: 1,
+  );
   static const title = TextStyle(
     fontSize: 15,
     fontWeight: FontWeight.w600,
@@ -110,10 +122,23 @@ ThemeData buildAppTheme() {
     colorScheme: const ColorScheme.dark(
       primary: AppColors.accent,
       onPrimary: AppColors.window,
+      primaryContainer: AppColors.selection,
+      onPrimaryContainer: AppColors.accentText,
+      secondary: AppColors.accentText,
+      onSecondary: AppColors.window,
+      secondaryContainer: AppColors.selection,
+      onSecondaryContainer: AppColors.accentText,
       surface: AppColors.panel,
+      surfaceContainerLowest: AppColors.window,
+      surfaceContainerLow: AppColors.canvas,
+      surfaceContainer: AppColors.panel,
+      surfaceContainerHigh: AppColors.elevated,
+      surfaceContainerHighest: AppColors.control,
+      surfaceTint: Colors.transparent,
       onSurface: AppColors.text,
       onSurfaceVariant: AppColors.secondary,
       outline: AppColors.border,
+      outlineVariant: AppColors.separator,
     ),
   );
   return base.copyWith(
@@ -136,8 +161,8 @@ ThemeData buildAppTheme() {
     sliderTheme: const SliderThemeData(
       trackHeight: 3,
       activeTrackColor: AppColors.accent,
-      inactiveTrackColor: AppColors.border,
-      thumbColor: AppColors.accentText,
+      inactiveTrackColor: AppColors.sliderTrack,
+      thumbColor: AppColors.onAccent,
       overlayColor: AppColors.hover,
       thumbShape: RoundSliderThumbShape(enabledThumbRadius: 5),
       overlayShape: RoundSliderOverlayShape(overlayRadius: 12),

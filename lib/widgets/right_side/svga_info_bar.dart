@@ -28,14 +28,13 @@ class SVGAInfoBar extends StatelessWidget {
         ),
       );
       final toolbar = Row(children: [
-        Container(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          decoration: BoxDecoration(
-            color: AppColors.selection,
-            borderRadius: BorderRadius.circular(AppMetrics.controlRadius),
+        const ExcludeSemantics(
+          child: SizedBox(
+            key: ValueKey('svga-file-icon'),
+            width: AppMetrics.fileIconExtent,
+            height: AppMetrics.fileIconExtent,
+            child: Center(child: Text('🎬', style: AppType.fileEmoji)),
           ),
-          child: const Icon(CupertinoIcons.film,
-              color: AppColors.accentText, size: AppSpace.xl),
         ),
         const SizedBox(width: AppSpace.md),
         Expanded(

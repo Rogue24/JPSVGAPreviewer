@@ -33,7 +33,7 @@ void main(List<String> args) async {
     size: Size(760, 600),
     minimumSize: Size(380, 300),
     center: true,
-    backgroundColor: Color(0xFF141218),
+    backgroundColor: AppColors.window,
     skipTaskbar: false,
     titleBarStyle: TitleBarStyle.normal,
     title: 'SVGA预览器',

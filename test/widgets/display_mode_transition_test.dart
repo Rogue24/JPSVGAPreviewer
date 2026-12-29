@@ -147,7 +147,13 @@ void main() {
                 : track.right + thumbRadius / 2,
             track.center.dy,
           );
-      expect(await _pixelAt(tester, captureKey, point), [201, 180, 255, 255]);
+      final thumb = theme.thumbColor!.toARGB32();
+      expect(await _pixelAt(tester, captureKey, point), [
+        (thumb >> 16) & 0xFF,
+        (thumb >> 8) & 0xFF,
+        thumb & 0xFF,
+        (thumb >> 24) & 0xFF,
+      ]);
       expect(tester.takeException(), isNull);
     });
   }
