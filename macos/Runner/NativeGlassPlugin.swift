@@ -1,11 +1,11 @@
 import Cocoa
 import FlutterMacOS
 
-/// 只注册局部材质，不改变 NSWindow 的不透明设定或 Flutter 预览画布。
+/// 注册局部材质和控件，不改变 NSWindow 的不透明设定或 Flutter 预览画布。
 final class NativeGlassPlugin {
   private let channel: FlutterMethodChannel
   private var accessibilityObserver: NSObjectProtocol?
-  private var factory: NSObject?
+  private var factories: [NSObject] = []
 
   init(registrar: FlutterPluginRegistrar) {
     channel = FlutterMethodChannel(
@@ -15,7 +15,9 @@ final class NativeGlassPlugin {
     if #available(macOS 26.0, *) {
       let glassFactory = NativeGlassViewFactory()
       registrar.register(glassFactory, withId: "svga_viewer/native_glass")
-      factory = glassFactory
+      let controlFactory = NativeControlViewFactory(messenger: registrar.messenger)
+      registrar.register(controlFactory, withId: "svga_viewer/native_control")
+      factories = [glassFactory, controlFactory]
     }
     channel.setMethodCallHandler { call, result in
       guard call.method == "getCapabilities" else {

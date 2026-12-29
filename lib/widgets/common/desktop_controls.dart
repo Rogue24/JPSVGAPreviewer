@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:svga_previewer/theme/app_theme.dart';
+import 'native_control.dart';
+import 'native_glass_surface.dart';
 
 ButtonStyle desktopButtonStyle(
     {bool selected = false, bool prominent = false}) {
@@ -108,9 +110,58 @@ class DesktopToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final motion = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : AppMetrics.motion;
+    if (NativeGlassScope.enabledOf(context)) {
+      return SizedBox(
+        height: AppMetrics.controlHeight,
+        child: Row(children: [
+          Expanded(
+            child: ExcludeSemantics(
+              child: MouseRegion(
+                cursor: onChanged == null
+                    ? SystemMouseCursors.basic
+                    : SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onChanged == null ? null : () => onChanged!(!value),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(label,
+                        style: AppType.body.copyWith(
+                            color: onChanged == null
+                                ? AppColors.muted
+                                : AppColors.text)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          NativeControl(
+            kind: NativeControlKind.toggle,
+            label: label,
+            value: value,
+            onChanged: onChanged,
+            size: const Size(
+                AppMetrics.nativeToggleWidth, AppMetrics.nativeToggleHeight),
+            fallback: Semantics(
+              label: label,
+              toggled: value,
+              child: TextButton(
+                onPressed: onChanged == null ? null : () => onChanged!(!value),
+                style: desktopButtonStyle().copyWith(
+                  padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+                ),
+                child: _indicator(context),
+              ),
+            ),
+          ),
+        ]),
+      );
+    }
+    return _flutterToggle(context);
+  }
+
+  Widget _flutterToggle(BuildContext context) {
     return MergeSemantics(
         child: Semantics(
       toggled: value,
@@ -127,39 +178,46 @@ class DesktopToggle extends StatelessWidget {
                           ? AppColors.muted
                           : AppColors.text))),
           const SizedBox(width: AppSpace.sm),
-          AnimatedContainer(
-            duration: motion,
-            width: AppMetrics.toggleWidth,
-            height: AppMetrics.toggleHeight,
-            padding: const EdgeInsets.all(AppSpace.xxs),
-            decoration: BoxDecoration(
-              color: value && onChanged != null
-                  ? AppColors.accentFill
-                  : AppColors.control,
-              borderRadius: BorderRadius.circular(AppMetrics.toggleHeight / 2),
-              border: Border.all(
-                  color: MediaQuery.highContrastOf(context)
-                      ? AppColors.secondary
-                      : (value && onChanged != null
-                          ? AppColors.accent
-                          : AppColors.controlOutline)),
-            ),
-            child: AnimatedAlign(
-              duration: motion,
-              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-              child: Container(
-                width: AppMetrics.toggleThumb,
-                height: AppMetrics.toggleThumb,
-                decoration: BoxDecoration(
-                  color: onChanged == null ? AppColors.muted : AppColors.text,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-          ),
+          _indicator(context),
         ]),
       ),
     ));
+  }
+
+  Widget _indicator(BuildContext context) {
+    final motion = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : AppMetrics.motion;
+    return AnimatedContainer(
+      duration: motion,
+      width: AppMetrics.toggleWidth,
+      height: AppMetrics.toggleHeight,
+      padding: const EdgeInsets.all(AppSpace.xxs),
+      decoration: BoxDecoration(
+        color: value && onChanged != null
+            ? AppColors.accentFill
+            : AppColors.control,
+        borderRadius: BorderRadius.circular(AppMetrics.toggleHeight / 2),
+        border: Border.all(
+            color: MediaQuery.highContrastOf(context)
+                ? AppColors.secondary
+                : (value && onChanged != null
+                    ? AppColors.accent
+                    : AppColors.controlOutline)),
+      ),
+      child: AnimatedAlign(
+        duration: motion,
+        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          width: AppMetrics.toggleThumb,
+          height: AppMetrics.toggleThumb,
+          decoration: BoxDecoration(
+            color: onChanged == null ? AppColors.muted : AppColors.text,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -169,9 +227,15 @@ class ControlDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: AppSpace.sm),
-      child: Divider(height: 1, thickness: 1, color: AppColors.border),
+    final highContrast = MediaQuery.highContrastOf(context) ||
+        NativeGlassScope.of(context).increaseContrast;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+      child: Divider(
+        height: 1,
+        thickness: highContrast ? 1 : AppMetrics.controlDividerThickness,
+        color: highContrast ? AppColors.secondary : AppColors.controlSeparator,
+      ),
     );
   }
 }

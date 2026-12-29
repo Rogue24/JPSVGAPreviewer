@@ -40,6 +40,18 @@ class FramesList extends StatelessWidget {
             child: TextButton(
               onPressed: () => viewModel.setCurrentFrameIndex(index),
               style: desktopButtonStyle(selected: selected).copyWith(
+                shape: const WidgetStatePropertyAll(RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.all(
+                      Radius.circular(AppMetrics.thumbnailRadius)),
+                )),
+                side: WidgetStateProperty.resolveWith((states) => BorderSide(
+                      color: selected || states.contains(WidgetState.focused)
+                          ? AppColors.accent
+                          : Colors.transparent,
+                      width: states.contains(WidgetState.focused)
+                          ? AppMetrics.thumbnailFocusBorderWidth
+                          : AppMetrics.thumbnailSelectionBorderWidth,
+                    )),
                 padding: WidgetStateProperty.all(EdgeInsets.zero),
                 visualDensity: VisualDensity.standard,
                 backgroundColor: WidgetStateProperty.resolveWith((states) {
@@ -49,14 +61,18 @@ class FramesList extends StatelessWidget {
                   if (states.contains(WidgetState.hovered)) {
                     return AppColors.elevated;
                   }
-                  return selected ? AppColors.selection : AppColors.canvas;
+                  return AppColors.canvas;
                 }),
               ),
               child: Column(children: [
                 Expanded(
                     child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.sm,
+                    AppMetrics.thumbnailImageTopInset,
+                    AppSpace.sm,
+                    AppSpace.xs,
+                  ),
                   child: Image.file(
                     viewModel.frames[index],
                     key: ValueKey('frame_${viewModel.currentFileName}_$index'),
@@ -80,15 +96,9 @@ class FramesList extends StatelessWidget {
                         Expanded(
                           child: Text('图 ${index + 1}',
                               style: AppType.caption.copyWith(
-                                color: selected
-                                    ? AppColors.accentText
-                                    : AppColors.secondary,
+                                color: AppColors.secondary,
                               )),
                         ),
-                        if (selected && info == null)
-                          const Icon(CupertinoIcons.checkmark_circle_fill,
-                              size: AppMetrics.iconSize - AppSpace.xxs,
-                              color: AppColors.accent),
                       ]),
                       if (info != null) ...[
                         const SizedBox(height: AppSpace.xxs),
@@ -97,10 +107,6 @@ class FramesList extends StatelessWidget {
                             child:
                                 Text(info.fileSizeText, style: AppType.caption),
                           ),
-                          if (selected)
-                            const Icon(CupertinoIcons.checkmark_circle_fill,
-                                size: AppMetrics.iconSize - AppSpace.xxs,
-                                color: AppColors.accent),
                         ]),
                       ],
                     ],

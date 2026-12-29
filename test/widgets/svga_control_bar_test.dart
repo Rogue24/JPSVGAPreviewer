@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
 import 'package:svga_previewer/theme/app_theme.dart';
+import 'package:svga_previewer/widgets/common/desktop_controls.dart';
 import 'package:svga_previewer/widgets/left_side/svga_control_bar.dart';
 import 'package:svgaplayer_flutter/svgaplayer_flutter.dart';
 
@@ -11,6 +12,40 @@ void main() {
 
     expect(find.text('当前帧: 1 / 60'), findsOneWidget);
     expect(find.text('当前时间: 0.00s'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('进度轨道下移但不新增布局高度，旧系统播放按钮也为圆形浅色图标', (tester) async {
+    await _pumpControlBar(tester);
+    final slider = find.byType(Slider);
+    final box = tester.renderObject<RenderBox>(slider);
+    final theme = SliderTheme.of(tester.element(slider));
+    final track = theme.trackShape!.getPreferredRect(
+      parentBox: box,
+      sliderTheme: theme,
+      isEnabled: true,
+    );
+    expect(
+        track.center.dy, box.size.height / 2 + AppMetrics.progressTrackOffset);
+    final play = find.byType(IconButton);
+    final row = find.ancestor(of: play, matching: find.byType(Row)).first;
+    final divider = find.byType(ControlDivider);
+    final toggle = find.byType(DesktopToggle);
+    expect(
+        tester.getRect(slider).top, closeTo(tester.getRect(row).bottom, 0.001));
+    expect(tester.getRect(divider).top,
+        closeTo(tester.getRect(slider).bottom, 0.001));
+    expect(
+        tester.getSize(find.byType(SVGAControlBar)).height,
+        closeTo(
+            tester.getSize(row).height +
+                box.size.height +
+                tester.getSize(divider).height +
+                tester.getSize(toggle).height,
+            0.001));
+    final button = tester.widget<IconButton>(play);
+    expect(button.style!.shape!.resolve({}), isA<CircleBorder>());
+    expect(button.style!.foregroundColor!.resolve({}), AppColors.onAccent);
     expect(tester.takeException(), isNull);
   });
 
@@ -31,7 +66,13 @@ void main() {
     expect(frameValue.style!.fontWeight, FontWeight.w600);
     expect(frameValue.style!.fontFeatures, timeValue.style!.fontFeatures);
     expect(frameValue.style!.color, AppColors.frameValue);
-    expect(timeValue.style!.color, AppColors.accentText);
+    expect(timeValue.style!.color, AppColors.timeValue);
+    expect(timeValue.style!.color, isNot(frameValue.style!.color));
+    expect(AppColors.timeValue.g, greaterThan(AppColors.timeValue.b));
+    expect(
+        (AppColors.timeValue.computeLuminance() + 0.05) /
+            (AppColors.control.computeLuminance() + 0.05),
+        greaterThanOrEqualTo(4.5));
     expect(
       frameValue.style!.copyWith(color: timeValue.style!.color),
       timeValue.style,

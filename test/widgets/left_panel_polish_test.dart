@@ -261,62 +261,76 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('素材卡片文字、选中图标和底部信息保留统一内边距', (tester) async {
+  testWidgets('素材卡片文字和底部信息保留统一内边距，选中仅改变边框', (tester) async {
     final scene = await _pumpSidebar(tester);
     final metadata = find.byKey(const ValueKey('frame-metadata-0'));
     final card =
         find.ancestor(of: metadata, matching: find.byType(TextButton)).first;
     final cardRect = tester.getRect(card);
     final label = find.descendant(of: metadata, matching: find.text('图 1'));
-    final checkmark =
-        find.descendant(of: metadata, matching: find.byType(Icon));
     final fileSize =
         find.descendant(of: metadata, matching: find.text('1.0KB'));
     expect(tester.getRect(label).left - cardRect.left,
         closeTo(AppSpace.sm, 0.001));
-    expect(cardRect.right - tester.getRect(checkmark).right,
+    expect(cardRect.right - tester.getRect(fileSize).right,
         closeTo(AppSpace.sm, 0.001));
     expect(cardRect.bottom - tester.getRect(fileSize).bottom,
         closeTo(AppSpace.sm, 0.001));
-    expect(tester.getCenter(checkmark).dy,
-        closeTo(tester.getCenter(fileSize).dy, 0.001));
-    expect(tester.getRect(checkmark).top,
-        greaterThan(tester.getRect(label).bottom));
-    expect(tester.getRect(checkmark).left,
-        greaterThanOrEqualTo(tester.getRect(fileSize).right));
+    expect(find.descendant(of: metadata, matching: find.byType(Icon)),
+        findsNothing);
+    expect(tester.widget<TextButton>(card).style!.backgroundColor!.resolve({}),
+        AppColors.canvas);
+    expect(tester.widget<TextButton>(card).style!.side!.resolve({})!.color,
+        AppColors.accent);
+    final originalMetadataRect = tester.getRect(metadata);
     await tester.tap(find.text('图 2'));
     await tester.pumpAndSettle();
     expect(scene.model.currentFrameIndex, 1);
+    expect(tester.getRect(metadata), originalMetadataRect);
     final secondMetadata = find.byKey(const ValueKey('frame-metadata-1'));
     final secondCard = find
         .ancestor(of: secondMetadata, matching: find.byType(TextButton))
         .first;
-    final secondCheckmark =
-        find.descendant(of: secondMetadata, matching: find.byType(Icon));
-    expect(
-        tester.getRect(secondCard).right -
-            tester.getRect(secondCheckmark).right,
-        closeTo(AppSpace.sm, 0.001));
     final secondSize =
         find.descendant(of: secondMetadata, matching: find.text('1.0KB'));
-    expect(tester.getCenter(secondCheckmark).dy,
-        closeTo(tester.getCenter(secondSize).dy, 0.001));
+    expect(tester.getRect(secondCard).right - tester.getRect(secondSize).right,
+        closeTo(AppSpace.sm, 0.001));
+    expect(tester.widget<TextButton>(card).style!.side!.resolve({})!.color,
+        Colors.transparent);
+    expect(
+        tester.widget<TextButton>(secondCard).style!.side!.resolve({})!.color,
+        AppColors.accent);
+    expect(
+        tester
+            .widget<TextButton>(secondCard)
+            .style!
+            .backgroundColor!
+            .resolve({}),
+        AppColors.canvas);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('素材详情尚未就绪时仍显示并更新选中勾', (tester) async {
+  testWidgets('素材详情尚未就绪时仍通过边框更新选中状态，不显示选中勾', (tester) async {
     final scene = await _pumpSidebar(tester, withoutFrameInfo: true);
     final first = find.byKey(const ValueKey('frame-metadata-0'));
     final second = find.byKey(const ValueKey('frame-metadata-1'));
-    expect(find.descendant(of: first, matching: find.byType(Icon)),
-        findsOneWidget);
+    Color borderOf(Finder metadata) {
+      final card =
+          find.ancestor(of: metadata, matching: find.byType(TextButton)).first;
+      return tester.widget<TextButton>(card).style!.side!.resolve({})!.color;
+    }
+
+    expect(borderOf(first), AppColors.accent);
+    expect(borderOf(second), Colors.transparent);
     await tester.tap(find.text('图 2'));
     await tester.pumpAndSettle();
     expect(scene.model.currentFrameIndex, 1);
+    expect(borderOf(first), Colors.transparent);
+    expect(borderOf(second), AppColors.accent);
     expect(
         find.descendant(of: first, matching: find.byType(Icon)), findsNothing);
-    expect(find.descendant(of: second, matching: find.byType(Icon)),
-        findsOneWidget);
+    expect(
+        find.descendant(of: second, matching: find.byType(Icon)), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -324,7 +338,9 @@ void main() {
     final scene = await _pumpSidebar(tester);
     expect(find.byType(ControlDivider), findsNWidgets(4));
     for (final divider in tester.widgetList<Divider>(find.byType(Divider))) {
-      expect(divider.color, AppColors.border);
+      expect(divider.color, AppColors.controlSeparator);
+      expect(divider.thickness, AppMetrics.controlDividerThickness);
+      expect(divider.height, 1);
     }
     await scene.model.setMode(DisplayMode.showBottom);
     await tester.pump();

@@ -15,6 +15,7 @@ abstract final class AppColors {
   static const scrim = Color(0x99000000);
   static const border = Color(0xFF505A69);
   static const separator = Color(0xFF333B46);
+  static const controlSeparator = Color(0x18FFFFFF);
   static const highlight = Color(0x24FFFFFF);
   static const text = Color(0xFFF5F7FA);
   static const secondary = Color(0xFFD2D8E1);
@@ -33,6 +34,7 @@ abstract final class AppColors {
   static const hover = Color(0x14FFFFFF);
   static const pressed = Color(0x24FFFFFF);
   static const frameValue = Color(0xFFA3D6FF);
+  static const timeValue = Color(0xFF87DFC1);
   static const previewCyan = Color(0xFF64C7C3);
   static const shadow = Color(0x40000000);
 }
@@ -65,10 +67,19 @@ abstract final class AppMetrics {
   static const blurSigma = 12.0;
   static const previewInset = 20.0;
   static const thumbnailHeight = 112.0;
+  static const thumbnailRadius = 12.0;
+  static const thumbnailImageTopInset = AppSpace.sm;
   static const thumbnailMinWidth = 76.0;
+  static const thumbnailSelectionBorderWidth = 2.0;
+  static const thumbnailFocusBorderWidth = 3.0;
+  static const progressTrackOffset = AppSpace.xs;
   static const toggleWidth = 32.0;
   static const toggleHeight = 18.0;
   static const toggleThumb = 12.0;
+  // 当前 AppKit NSSwitch 的固有尺寸为 54 × 24，不能沿用自绘开关的宽度。
+  static const nativeToggleWidth = 54.0;
+  static const nativeToggleHeight = 24.0;
+  static const controlDividerThickness = 0.5;
   static const motion = Duration(milliseconds: 140);
   static const shadow = [
     BoxShadow(color: AppColors.shadow, blurRadius: 16, offset: Offset(0, 4)),

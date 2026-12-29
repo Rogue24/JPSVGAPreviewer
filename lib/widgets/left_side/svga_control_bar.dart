@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:svga_previewer/theme/app_theme.dart';
 import 'package:svga_previewer/view_models/svga_view_model.dart';
 import 'package:svga_previewer/widgets/common/desktop_controls.dart';
+import 'package:svga_previewer/widgets/common/native_control.dart';
 import 'package:svgaplayer_flutter/svgaplayer_flutter.dart';
 
 class SVGAControlBar extends StatelessWidget {
@@ -54,7 +55,7 @@ class SVGAControlBar extends StatelessWidget {
                   _infoLine('当前帧', '$frame / ${controller.frames}',
                       AppColors.frameValue),
                   const SizedBox(height: AppSpace.xs),
-                  _infoLine('当前时间', _currentTimeText, AppColors.accentText),
+                  _infoLine('当前时间', _currentTimeText, AppColors.timeValue),
                 ]);
           },
         )),
@@ -105,10 +106,10 @@ class _PlayButtonState extends State<_PlayButton> {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: widget.controller,
-      builder: (_, __) => IconButton(
-        tooltip: widget.controller.isAnimating ? '暂停' : '播放',
-        style: desktopButtonStyle(prominent: true),
-        onPressed: widget.controller.frames == 0
+      builder: (_, __) {
+        final playing = widget.controller.isAnimating;
+        final label = playing ? '暂停' : '播放';
+        final VoidCallback? activate = widget.controller.frames == 0
             ? null
             : () {
                 if (widget.controller.isAnimating) {
@@ -118,12 +119,25 @@ class _PlayButtonState extends State<_PlayButton> {
                   widget.controller.repeat();
                 }
                 setState(() {});
-              },
-        icon: Icon(widget.controller.isAnimating
-            ? CupertinoIcons.pause_fill
-            : CupertinoIcons.play_fill),
-        iconSize: AppMetrics.iconSize,
-      ),
+              };
+        return NativeControl(
+          kind: NativeControlKind.play,
+          label: label,
+          value: playing,
+          onChanged: activate == null ? null : (_) => activate(),
+          size: const Size(AppMetrics.controlHeight, AppMetrics.controlHeight),
+          fallback: IconButton(
+            tooltip: label,
+            style: desktopButtonStyle(prominent: true).copyWith(
+              shape: const WidgetStatePropertyAll(CircleBorder()),
+            ),
+            onPressed: activate,
+            icon: Icon(
+                playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill),
+            iconSize: AppMetrics.iconSize,
+          ),
+        );
+      },
     );
   }
 }
@@ -144,7 +158,10 @@ class _EdgeAlignedSliderTrackShape extends RoundedRectSliderTrackShape {
     final height = sliderTheme.trackHeight ?? 0;
     return Rect.fromLTWH(
       offset.dx,
-      offset.dy + (parentBox.size.height - height) / 2,
+      // 只在原占位内下移轨道和滑块，控制区高度、左右命中位置不变。
+      offset.dy +
+          (parentBox.size.height - height) / 2 +
+          AppMetrics.progressTrackOffset,
       parentBox.size.width,
       height,
     );
