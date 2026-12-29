@@ -32,6 +32,7 @@
 		ABA61E08FB9C5A3D431E73B0 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E69E2CDEE7B4662B7592934B /* Pods_RunnerTests.framework */; };
 		B09B67A44C574A42AD887002 /* NativeGlassPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B09B67A44C574A42AD887001 /* NativeGlassPlugin.swift */; };
 		B09B67A44C574A42AD887004 /* NativeControlViewFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = B09B67A44C574A42AD887003 /* NativeControlViewFactory.swift */; };
+		B09B67A44C574A42AD887006 /* FrostedWindowBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = B09B67A44C574A42AD887005 /* FrostedWindowBackground.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -94,6 +95,7 @@
 		E69E2CDEE7B4662B7592934B /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		B09B67A44C574A42AD887001 /* NativeGlassPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeGlassPlugin.swift; sourceTree = "<group>"; };
 		B09B67A44C574A42AD887003 /* NativeControlViewFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeControlViewFactory.swift; sourceTree = "<group>"; };
+		B09B67A44C574A42AD887005 /* FrostedWindowBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrostedWindowBackground.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -198,6 +200,7 @@
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				B09B67A44C574A42AD887001 /* NativeGlassPlugin.swift */,
 				B09B67A44C574A42AD887003 /* NativeControlViewFactory.swift */,
+				B09B67A44C574A42AD887005 /* FrostedWindowBackground.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
@@ -447,6 +450,7 @@
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				B09B67A44C574A42AD887002 /* NativeGlassPlugin.swift in Sources */,
 				B09B67A44C574A42AD887004 /* NativeControlViewFactory.swift in Sources */,
+				B09B67A44C574A42AD887006 /* FrostedWindowBackground.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);

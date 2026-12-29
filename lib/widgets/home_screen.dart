@@ -83,15 +83,7 @@ class _HomeScreenState extends State<HomeScreen>
       final inset = compact ? AppSpace.sm : AppSpace.md;
       final sidebarVisible = !compact || _panelOpen;
       final content = Stack(fit: StackFit.expand, children: [
-        const Positioned.fill(
-            child: DecoratedBox(
-          decoration: BoxDecoration(
-              gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppColors.panel, AppColors.window, AppColors.window],
-          )),
-        )),
+        const Positioned.fill(child: WindowBackground()),
         Positioned(
           top: compact ? AppMetrics.toolbarHeight + inset : inset,
           bottom: inset,
@@ -149,28 +141,29 @@ class _HomeScreenState extends State<HomeScreen>
                     },
                   },
                   child: PanelSurface(
+                      blendsWithWindow: true,
                       child: Column(children: [
-                    if (compact)
-                      Padding(
-                        padding: const EdgeInsets.all(AppSpace.xs),
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: DesktopButton(
-                            focusNode: _panelCloseFocus,
-                            icon: CupertinoIcons.xmark,
-                            label: '关闭面板',
-                            iconOnly: true,
-                            onPressed: () => _setPanelOpen(false),
+                        if (compact)
+                          Padding(
+                            padding: const EdgeInsets.all(AppSpace.xs),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: DesktopButton(
+                                focusNode: _panelCloseFocus,
+                                icon: CupertinoIcons.xmark,
+                                label: '关闭面板',
+                                iconOnly: true,
+                                onPressed: () => _setPanelOpen(false),
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: LeftSideScreen(
+                            controller: _controller,
+                            onBackgroundSelected: _previewFocus.requestFocus,
                           ),
                         ),
-                      ),
-                    Expanded(
-                      child: LeftSideScreen(
-                        controller: _controller,
-                        onBackgroundSelected: _previewFocus.requestFocus,
-                      ),
-                    ),
-                  ])),
+                      ])),
                 ),
               ),
             ),

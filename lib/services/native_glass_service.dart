@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 class NativeGlassCapabilities {
   const NativeGlassCapabilities({
     this.supported = false,
+    this.windowFrostedSupported = false,
     this.reduceTransparency = false,
     this.increaseContrast = false,
   });
@@ -13,14 +14,18 @@ class NativeGlassCapabilities {
   factory NativeGlassCapabilities.fromMap(Map<Object?, Object?>? map) =>
       NativeGlassCapabilities(
         supported: map?['supported'] == true,
+        windowFrostedSupported: map?['windowFrostedSupported'] == true,
         reduceTransparency: map?['reduceTransparency'] == true,
         increaseContrast: map?['increaseContrast'] == true,
       );
 
   final bool supported;
+  final bool windowFrostedSupported;
   final bool reduceTransparency;
   final bool increaseContrast;
   bool get enabled => supported && !reduceTransparency && !increaseContrast;
+  bool get windowFrostedEnabled =>
+      windowFrostedSupported && !reduceTransparency && !increaseContrast;
 }
 
 class NativeGlassController extends ValueNotifier<NativeGlassCapabilities> {

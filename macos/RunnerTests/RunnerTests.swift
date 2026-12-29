@@ -149,4 +149,64 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(values, [false])
   }
 
+  @MainActor
+  func testWindowFrostedMaterialSitsBelowTheUnchangedFlutterHost() throws {
+    let host = try XCTUnwrap(NSApp.windows.compactMap {
+      $0.contentViewController as? FlutterViewController
+    }.first)
+    let material = try XCTUnwrap(host.view.subviews.first as? NSVisualEffectView)
+    XCTAssertEqual(material.identifier?.rawValue, "svga.window-frosted-background")
+    XCTAssertEqual(material.material, .hudWindow)
+    XCTAssertEqual(material.blendingMode, .behindWindow)
+    XCTAssertEqual(material.appearance?.name, .darkAqua)
+    XCTAssertEqual(material.state, .active)
+    XCTAssertEqual(host.view.window?.appearance?.name, .darkAqua)
+    XCTAssertEqual(host.view.window?.titlebarAppearsTransparent, false)
+    XCTAssertEqual(host.view.window?.backgroundColor.alphaComponent, 1)
+    XCTAssertEqual(material.frame, host.view.bounds)
+    XCTAssertGreaterThan(host.view.subviews.count, 1)
+    XCTAssertNil(material.hitTest(NSPoint(x: 20, y: 20)))
+    XCTAssertFalse(material.acceptsFirstResponder)
+    XCTAssertEqual(NativeGlassPlugin.capabilities()["windowFrostedSupported"], true)
+  }
+
+  @MainActor
+  func testWindowFrostedBackgroundResizesAndFallsBackWithoutChangingSystemSettings() {
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 240),
+                          styleMask: [.titled], backing: .buffered, defer: true)
+    let root = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 240))
+    let renderer = NSView(frame: root.bounds)
+    renderer.autoresizingMask = [.width, .height]
+    root.addSubview(renderer)
+    window.contentView = root
+    var rendererBackground = NSColor.black
+    let background = FrostedWindowBackground(window: window, contentView: root) {
+      rendererBackground = $0
+    }
+    background.apply(reduceTransparency: false, increaseContrast: false)
+    XCTAssertTrue(background.isEnabled)
+    XCTAssertFalse(window.isOpaque)
+    XCTAssertEqual(window.appearance?.name, .darkAqua)
+    XCTAssertFalse(window.titlebarAppearsTransparent)
+    XCTAssertEqual(window.backgroundColor, FrostedWindowBackground.solidColor)
+    XCTAssertEqual(window.backgroundColor.alphaComponent, 1)
+    XCTAssertEqual(rendererBackground, .clear)
+    XCTAssertTrue(root.subviews.first === background.effectView)
+    XCTAssertTrue(root.subviews.last === renderer)
+    root.setFrameSize(NSSize(width: 480, height: 300))
+    XCTAssertEqual(background.effectView.frame, root.bounds)
+    for flags in [(true, false), (false, true)] {
+      background.apply(reduceTransparency: flags.0, increaseContrast: flags.1)
+      XCTAssertFalse(background.isEnabled)
+      XCTAssertTrue(background.effectView.isHidden)
+      XCTAssertTrue(window.isOpaque)
+      XCTAssertEqual(window.backgroundColor, FrostedWindowBackground.solidColor)
+      XCTAssertEqual(rendererBackground, FrostedWindowBackground.solidColor)
+    }
+    background.apply(reduceTransparency: false, increaseContrast: false)
+    XCTAssertTrue(background.isEnabled)
+    XCTAssertFalse(background.effectView.isHidden)
+    XCTAssertTrue(root.subviews.last === renderer)
+  }
+
 }

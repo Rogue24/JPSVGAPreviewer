@@ -166,6 +166,9 @@ class _MyHomePageState extends State<MyHomePage> {
             _openFile(context),
       },
       child: Scaffold(
+        backgroundColor: NativeGlassScope.windowFrostedOf(context)
+            ? Colors.transparent
+            : AppColors.window,
         body: DropTarget(
           onDragDone: (details) async {
             final viewModel = context.read<SVGAViewModel>();

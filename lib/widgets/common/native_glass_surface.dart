@@ -19,6 +19,9 @@ class NativeGlassScope extends InheritedNotifier<NativeGlassController> {
 
   static bool enabledOf(BuildContext context) =>
       of(context).enabled && !MediaQuery.highContrastOf(context);
+
+  static bool windowFrostedOf(BuildContext context) =>
+      of(context).windowFrostedEnabled && !MediaQuery.highContrastOf(context);
 }
 
 /// 原生材质只负责背景；Flutter 继续负责文字、鼠标、快捷键和语义。

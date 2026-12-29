@@ -1,7 +1,7 @@
 import Cocoa
 import FlutterMacOS
 
-/// 注册局部材质和控件，不改变 NSWindow 的不透明设定或 Flutter 预览画布。
+/// 注册局部材质和控件；整窗背景由 FrostedWindowBackground 单独管理。
 final class NativeGlassPlugin {
   private let channel: FlutterMethodChannel
   private var accessibilityObserver: NSObjectProtocol?
@@ -40,6 +40,7 @@ final class NativeGlassPlugin {
     if #available(macOS 26.0, *) { supported = true } else { supported = false }
     return [
       "supported": supported,
+      "windowFrostedSupported": true,
       "reduceTransparency": NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
       "increaseContrast": NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,
     ]

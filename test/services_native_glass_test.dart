@@ -36,6 +36,26 @@ void main() {
         isFalse);
   });
 
+  test('整窗磨砂能力单独判断，不要求 macOS 26 控件可用', () {
+    final value = NativeGlassCapabilities.fromMap({
+      'supported': false,
+      'windowFrostedSupported': true,
+    });
+    expect(value.enabled, isFalse);
+    expect(value.windowFrostedEnabled, isTrue);
+    expect(const NativeGlassCapabilities().windowFrostedEnabled, isFalse);
+    expect(
+        const NativeGlassCapabilities(
+                windowFrostedSupported: true, reduceTransparency: true)
+            .windowFrostedEnabled,
+        isFalse);
+    expect(
+        const NativeGlassCapabilities(
+                windowFrostedSupported: true, increaseContrast: true)
+            .windowFrostedEnabled,
+        isFalse);
+  });
+
   test('查询原生能力且重复初始化不重复请求', () async {
     var calls = 0;
     messenger.setMockMethodCallHandler(channel, (call) async {

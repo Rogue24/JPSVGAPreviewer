@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 class MainFlutterWindow: NSWindow {
   private var nativeGlassPlugin: NativeGlassPlugin?
+  private var frostedWindowBackground: FrostedWindowBackground?
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -11,6 +12,11 @@ class MainFlutterWindow: NSWindow {
     nativeGlassPlugin = NativeGlassPlugin(registrar: flutterViewController.registrar(forPlugin: "SVGNativeGlass"))
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
+    frostedWindowBackground = FrostedWindowBackground(
+      window: self, contentView: flutterViewController.view
+    ) { [weak flutterViewController] color in
+      flutterViewController?.backgroundColor = color
+    }
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 

@@ -56,17 +56,51 @@ class GlassSurface extends StatelessWidget {
   }
 }
 
+/// 页面只承担深色染色，真实背景模糊由窗口底部的 AppKit 材质完成。
+class WindowBackground extends StatelessWidget {
+  const WindowBackground({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final frosted = NativeGlassScope.windowFrostedOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: frosted
+              ? const [
+                  AppColors.frostedWindowTop,
+                  AppColors.frostedWindow,
+                  AppColors.frostedWindow
+                ]
+              : const [AppColors.panel, AppColors.window, AppColors.window],
+        ),
+      ),
+    );
+  }
+}
+
 class PanelSurface extends StatelessWidget {
   const PanelSurface(
-      {super.key, required this.child, this.color = AppColors.panel});
+      {super.key,
+      required this.child,
+      this.color = AppColors.panel,
+      this.blendsWithWindow = false,
+      this.frostedColor = AppColors.frostedSidebar});
   final Widget child;
+  // 未启用磨砂或辅助功能要求实体背景时使用原有底色。
   final Color color;
+  final bool blendsWithWindow;
+  final Color frostedColor;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color,
+        color: blendsWithWindow && NativeGlassScope.windowFrostedOf(context)
+            ? frostedColor
+            : color,
         borderRadius: BorderRadius.circular(AppMetrics.panelRadius),
         border: Border.all(color: AppColors.separator),
       ),

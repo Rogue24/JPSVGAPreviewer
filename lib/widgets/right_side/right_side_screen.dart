@@ -64,6 +64,8 @@ class _PreviewPanelsState extends State<_PreviewPanels> {
         ? PanelSurface(
             key: const ValueKey('animation-preview-panel'),
             color: AppColors.canvas,
+            blendsWithWindow: true,
+            frostedColor: AppColors.frostedCanvas,
             child: RepaintBoundary(
                 child: AnimationPreview(controller: widget.controller)),
           )
@@ -72,6 +74,8 @@ class _PreviewPanelsState extends State<_PreviewPanels> {
         ? const PanelSurface(
             key: ValueKey('image-preview-panel'),
             color: AppColors.canvas,
+            blendsWithWindow: true,
+            frostedColor: AppColors.frostedCanvas,
             child: RepaintBoundary(child: FramePreview()),
           )
         : const SizedBox.shrink();
