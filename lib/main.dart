@@ -10,6 +10,8 @@ import 'single_instance.dart';
 import 'package:flutter/services.dart';
 import 'view_models/svga_view_model.dart';
 import 'theme/app_theme.dart';
+import 'services/native_glass_service.dart';
+import 'widgets/common/native_glass_surface.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +21,9 @@ void main(List<String> args) async {
   if (!canRun) {
     exit(0);
   }
+
+  final nativeGlass = NativeGlassController();
+  await nativeGlass.initialize();
 
   // 初始化窗口管理器
   await windowManager.ensureInitialized();
@@ -66,9 +71,12 @@ void main(List<String> args) async {
   await windowManager.setPreventClose(false);
 
   runApp(
-    ChangeNotifierProvider(
-      create: (context) => viewModel,
-      child: const MyApp(),
+    NativeGlassScope(
+      controller: nativeGlass,
+      child: ChangeNotifierProvider(
+        create: (context) => viewModel,
+        child: const MyApp(),
+      ),
     ),
   );
 }

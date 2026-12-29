@@ -40,4 +40,38 @@ class RunnerTests: XCTestCase {
     XCTAssertTrue(item.isEnabled)
   }
 
+  @MainActor
+  func testNativeGlassAvailabilityIsGatedByTheOperatingSystem() {
+    let capabilities = NativeGlassPlugin.capabilities()
+    if #available(macOS 26.0, *) {
+      XCTAssertEqual(capabilities["supported"], true)
+    } else {
+      XCTAssertEqual(capabilities["supported"], false)
+    }
+    XCTAssertEqual(capabilities["reduceTransparency"], NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+    XCTAssertEqual(capabilities["increaseContrast"], NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)
+  }
+
+  @MainActor
+  func testNativeGlassFactoryCreatesSystemMaterialWithoutInterceptingInput() throws {
+    guard #available(macOS 26.0, *) else {
+      throw XCTSkip("当前系统应走 Flutter 降级界面")
+    }
+    let factory = NativeGlassViewFactory()
+    let view = factory.create(withViewIdentifier: 7, arguments: [
+      "cornerRadius": 14.0, "dark": true, "interactive": true,
+    ])
+    let glass = try XCTUnwrap(view as? NSGlassEffectView)
+    glass.frame = NSRect(x: 0, y: 0, width: 180, height: 48)
+    XCTAssertEqual(glass.cornerRadius, 14)
+    XCTAssertEqual(glass.style, .regular)
+    XCTAssertEqual(glass.appearance?.name, .darkAqua)
+    XCTAssertNotNil(glass.contentView)
+    XCTAssertNil(glass.hitTest(NSPoint(x: 30, y: 24)))
+    XCTAssertFalse(glass.acceptsFirstResponder)
+    XCTAssertFalse(glass.canBecomeKeyView)
+    XCTAssertFalse(glass.isAccessibilityElement())
+    if #available(macOS 27.0, *) { XCTAssertTrue(glass.effectIsInteractive) }
+  }
+
 }

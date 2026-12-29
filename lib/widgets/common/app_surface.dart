@@ -1,8 +1,9 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:svga_previewer/theme/app_theme.dart';
+import 'native_glass_surface.dart';
 
-/// 仅在 Flutter 内容内部近似玻璃，不采样桌面，不用于滤镜处理预览内容。
+/// 新系统使用局部 AppKit 玻璃；旧系统保留原有 Flutter 表面。
 class GlassSurface extends StatelessWidget {
   const GlassSurface(
       {super.key, required this.child, this.reduceTransparency = false});
@@ -12,7 +13,11 @@ class GlassSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final solid = reduceTransparency || MediaQuery.highContrastOf(context);
+    final capabilities = NativeGlassScope.of(context);
+    final solid = reduceTransparency ||
+        MediaQuery.highContrastOf(context) ||
+        capabilities.reduceTransparency ||
+        capabilities.increaseContrast;
     final radius = BorderRadius.circular(AppMetrics.panelRadius);
     final surface = DecoratedBox(
       decoration: BoxDecoration(
@@ -30,7 +35,7 @@ class GlassSurface extends StatelessWidget {
       ),
       child: child,
     );
-    return ClipRRect(
+    final fallback = ClipRRect(
       borderRadius: radius,
       child: solid
           ? surface
@@ -41,6 +46,12 @@ class GlassSurface extends StatelessWidget {
               ),
               child: surface,
             ),
+    );
+    if (solid) return fallback;
+    return NativeGlassSurface(
+      cornerRadius: AppMetrics.panelRadius,
+      fallback: fallback,
+      child: child,
     );
   }
 }

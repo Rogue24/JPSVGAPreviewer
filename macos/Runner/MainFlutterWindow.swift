@@ -3,9 +3,12 @@ import FlutterMacOS
 import UniformTypeIdentifiers
 
 class MainFlutterWindow: NSWindow {
+  private var nativeGlassPlugin: NativeGlassPlugin?
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
+    nativeGlassPlugin = NativeGlassPlugin(registrar: flutterViewController.registrar(forPlugin: "SVGNativeGlass"))
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
 
