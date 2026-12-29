@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 abstract final class AppColors {
   // 中性石墨灰承载内容；蓝色只强调操作、选中和键盘焦点。
   static const window = Color(0xFF15171B);
-  // 原生深色磨砂已负责模糊和压暗；这里只轻染色，避免多层叠成实色。
-  static const frostedWindow = Color(0x7315171B);
-  static const frostedWindowTop = Color(0x8C1D2026);
+  // 常驻石墨色染色抑制浅色背景的泛白；面板保持轻染色，保留磨砂透色。
+  static const frostedWindow = Color(0xA615171B);
+  static const frostedWindowTop = Color(0xB31D2026);
   static const frostedSidebar = Color(0x331D2026);
   static const frostedCanvas = Color(0x29171A1F);
   static const panel = Color(0xFF1D2026);

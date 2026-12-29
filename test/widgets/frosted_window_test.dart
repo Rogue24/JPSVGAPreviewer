@@ -72,19 +72,33 @@ void main() {
     }
   }
 
-  testWidgets('整窗毛玻璃独立于 macOS 26 控件能力，根染色减轻但保持深色', (tester) async {
+  testWidgets('整窗毛玻璃独立于 macOS 26 控件能力，根染色加深但保留透明度', (tester) async {
     await mount(
         tester, const NativeGlassCapabilities(windowFrostedSupported: true));
     expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
         Colors.transparent);
     for (final color in gradient(tester).colors) {
-      expect(color.a, inInclusiveRange(0.4, 0.6));
+      expect(color.a, inInclusiveRange(0.65, 0.72));
       expect(color.r, lessThan(0.15));
       expect(color.g, lessThan(0.15));
       expect(color.b, lessThan(0.15));
     }
     // 原生深色材质不在 Widget 测试中绘制，实际透色与文字可读性需实机验收。
     expect(tester.takeException(), isNull);
+  });
+
+  test('白色背板样本经过染色后明显压暗，同时仍保留背景透色', () {
+    // 只验证额外染色层的数学合成，不替代 AppKit 动态材质的实机验收。
+    for (final tint in [AppColors.frostedWindow, AppColors.frostedWindowTop]) {
+      final onWhite = Color.alphaBlend(tint, Colors.white);
+      final onBlack = Color.alphaBlend(tint, Colors.black);
+      expect(onWhite.computeLuminance(), lessThan(0.16));
+      final primaryTextContrast = (AppColors.text.computeLuminance() + 0.05) /
+          (onWhite.computeLuminance() + 0.05);
+      expect(primaryTextContrast, greaterThanOrEqualTo(4.5));
+      expect(tint.a, lessThan(0.75));
+      expect(onWhite.r - onBlack.r, greaterThan(0.25));
+    }
   });
 
   testWidgets('三个面板共享窗口磨砂，叠加染色不会重新遮住材质', (tester) async {
@@ -106,7 +120,7 @@ void main() {
       expect(color.a, inInclusiveRange(0.1, 0.25));
       for (final base in gradient(tester).colors) {
         final combinedTint = Color.alphaBlend(color, base);
-        expect(combinedTint.a, inInclusiveRange(0.5, 0.65));
+        expect(combinedTint.a, inInclusiveRange(0.70, 0.78));
       }
     }
     expect(model.previewBackgroundColor, Colors.transparent);
