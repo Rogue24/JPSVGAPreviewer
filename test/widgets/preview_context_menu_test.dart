@@ -157,8 +157,10 @@ void main() {
     await tester.tap(find.text('保存图片'));
     await tester.pumpAndSettle();
     expect(find.text('已保存 test.png'), findsOneWidget);
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isFalse);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
+    expect(find.text('已保存 test.png'), findsNothing);
     await mount(tester, onSave: () async {
       throw PlatformException(code: 'save_failed', message: '没有写入权限');
     });
@@ -168,6 +170,30 @@ void main() {
     expect(find.text('保存失败：没有写入权限'), findsOneWidget);
     expect(find.byType(SnackBarAction), findsNothing);
     expect(revealCalls, isEmpty);
+  });
+
+  testWidgets('辅助功能导航模式保留保存提示及打开位置操作', (tester) async {
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(
+        tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    const savedPath = '/tmp/accessible.png';
+    await mount(tester, onSave: () async => savedPath);
+    await open(tester);
+    await tester.tap(find.text('保存图片'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isTrue);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('已保存 accessible.png'), findsOneWidget);
+    expect(find.widgetWithText(SnackBarAction, '打开位置'), findsOneWidget);
+    await tester.tap(find.text('打开位置'));
+    await tester.pumpAndSettle();
+    expect(revealCalls, hasLength(1));
+    expect(revealCalls.single.method, 'revealFile');
+    expect(revealCalls.single.arguments, {'path': savedPath});
+    expect(find.byType(SnackBar), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('成功提示提供打开位置按钮，点击时才传递保存文件的完整路径', (tester) async {

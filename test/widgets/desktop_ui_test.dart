@@ -190,6 +190,7 @@ void main() {
           isFocusable: true,
           isFocused: true,
           hasTapAction: true,
+          hasFocusAction: true,
         ));
     semantics.dispose();
   });

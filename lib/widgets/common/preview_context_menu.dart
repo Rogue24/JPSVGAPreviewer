@@ -126,6 +126,8 @@ class _PreviewContextMenuState extends State<PreviewContextMenu>
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             backgroundColor: AppColors.elevated,
+            // 普通模式沿用自动消失，辅助功能导航模式保留操作机会。
+            persist: MediaQuery.accessibleNavigationOf(context),
             content:
                 Text('已保存 ${path.basename(savedPath)}', style: AppType.body),
             action: SnackBarAction(
